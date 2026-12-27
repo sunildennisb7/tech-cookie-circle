@@ -1,0 +1,126 @@
+rules_version = '2';
+// These rules are the app's real security. Paste them into
+// Firebase console > Firestore Database > Rules, then press Publish.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(db)/documents/admins/$(me()));
+    }
+    // Has a profile and has not been banned.
+    function isMember() {
+      return signedIn()
+        && exists(/databases/$(db)/documents/users/$(me()))
+        && !exists(/databases/$(db)/documents/bans/$(me()));
+    }
+    function myName() { return get(/databases/$(db)/documents/users/$(me())).data.name; }
+    function text(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+
+    match /users/{uid} {
+      allow read: if true;
+      allow create, update: if signedIn() && me() == uid
+        && !exists(/databases/$(db)/documents/bans/$(uid))
+        && request.resource.data.keys().hasOnly(['name', 'bio'])
+        && request.resource.data.keys().hasAll(['name', 'bio'])
+        && text(request.resource.data.name, 2, 40)
+        && text(request.resource.data.bio, 0, 300);
+    }
+
+    // Add teachers/moderators by hand in the Firebase console. The app cannot.
+    match /admins/{uid} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /bans/{uid} {
+      allow get: if signedIn() && (me() == uid || isAdmin());
+      allow list, create, update, delete: if isAdmin();
+    }
+
+    match /reports/{id} {
+      allow create: if isMember()
+        && request.resource.data.keys().hasOnly(['uid', 'postId', 'commentId', 'reason', 'createdAt'])
+        && request.resource.data.uid == me()
+        && text(request.resource.data.postId, 1, 60)
+        && text(request.resource.data.commentId, 0, 60)
+        && text(request.resource.data.reason, 1, 60)
+        && request.resource.data.createdAt == request.time;
+      allow read, delete: if isAdmin();
+    }
+
+    match /posts/{postId} {
+      function commentPath(id) {
+        return /databases/$(db)/documents/posts/$(postId)/comments/$(id);
+      }
+      function changedOnly(fields) {
+        return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields);
+      }
+
+      function validPost(p) {
+        return p.keys().hasOnly(['uid', 'name', 'type', 'topic', 'title', 'body', 'link', 'createdAt',
+                                 'feeds', 'helpful', 'commentCount', 'lastComment', 'answerId'])
+          && p.uid == me() && p.name == myName()
+          && p.type in ['question', 'resource', 'progress']
+          && text(p.topic, 2, 30) && p.topic.matches('[a-z-]+')
+          && text(p.title, 5, 140)
+          && text(p.body, 0, 5000)
+          && text(p.link, 0, 500) && (p.link == '' || p.link.matches('https?://.+'))
+          && p.createdAt == request.time
+          && p.feeds.keys().hasOnly([p.topic, p.type])
+          && p.feeds[p.topic] == request.time && p.feeds[p.type] == request.time
+          && p.helpful == [] && p.commentCount == 0
+          && p.lastComment == '' && p.answerId == '';
+      }
+
+      // A person can add or remove only their own "helpful" mark, once.
+      function togglesOwnHelpful() {
+        let before = resource.data.helpful;
+        let after = request.resource.data.helpful;
+        return changedOnly(['helpful'])
+          && after.size() == after.toSet().size()
+          && after.toSet().difference(before.toSet()).hasOnly([me()])
+          && before.toSet().difference(after.toSet()).hasOnly([me()]);
+      }
+
+      function marksAnswer() {
+        return resource.data.uid == me() && resource.data.type == 'question'
+          && changedOnly(['answerId'])
+          && (request.resource.data.answerId == '' || exists(commentPath(request.resource.data.answerId)));
+      }
+
+      // The count moves only together with a real comment being added or removed.
+      function countsNewComment() {
+        let id = request.resource.data.lastComment;
+        return changedOnly(['commentCount', 'lastComment'])
+          && request.resource.data.commentCount == resource.data.commentCount + 1
+          && !exists(commentPath(id)) && existsAfter(commentPath(id));
+      }
+      function countsRemovedComment() {
+        let id = request.resource.data.lastComment;
+        return changedOnly(['commentCount', 'lastComment', 'answerId'])
+          && request.resource.data.commentCount == resource.data.commentCount - 1
+          && exists(commentPath(id)) && !existsAfter(commentPath(id))
+          && request.resource.data.answerId == (resource.data.answerId == id ? '' : resource.data.answerId);
+      }
+
+      allow read: if true;
+      allow create: if isMember() && validPost(request.resource.data);
+      allow update: if (isMember() && (togglesOwnHelpful() || marksAnswer() || countsNewComment()))
+        || (signedIn() && countsRemovedComment());
+      allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
+
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if isMember()
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'body', 'createdAt'])
+          && request.resource.data.uid == me()
+          && request.resource.data.name == myName()
+          && text(request.resource.data.body, 1, 3000)
+          && request.resource.data.createdAt == request.time
+          && getAfter(/databases/$(db)/documents/posts/$(postId)).data.lastComment == commentId;
+        allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
+      }
+    }
+  }
+}

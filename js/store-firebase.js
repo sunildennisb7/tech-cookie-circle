@@ -1,0 +1,129 @@
+import * as fb from '../vendor/firebase.js';
+
+const LIST_MAX = 200;
+const millis = (t) => (t && t.toMillis ? t.toMillis() : Date.now());
+const read = (snap) => {
+  const d = snap.data({ serverTimestamps: 'estimate' });
+  return { ...d, id: snap.id, createdAt: millis(d.createdAt) };
+};
+
+export function createStore(config, { emulator = false } = {}) {
+  const app = fb.initializeApp(config);
+  const auth = fb.getAuth(app);
+  const db = fb.getFirestore(app);
+  if (emulator) {
+    fb.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    fb.connectFirestoreEmulator(db, '127.0.0.1', 8181);
+  }
+  const posts = fb.collection(db, 'posts');
+  const postRef = (id) => fb.doc(db, 'posts', id);
+  const commentRef = (id, cid) => fb.doc(db, 'posts', id, 'comments', cid);
+  let me = null;
+
+  return {
+    demo: false,
+
+    // Calls back with null (signed out) or { uid, name, bio, isAdmin, isBanned }.
+    // name is '' until the person has chosen one.
+    onUser(cb, onError) {
+      let stop = () => {};
+      fb.onAuthStateChanged(auth, (u) => {
+        stop();
+        stop = () => {};
+        if (!u) { me = null; cb(null); return; }
+        const parts = {};
+        const push = () => {
+          if (!('profile' in parts && 'admin' in parts && 'ban' in parts)) return;
+          me = {
+            uid: u.uid, suggestedName: u.displayName || '',
+            name: parts.profile?.name || '', bio: parts.profile?.bio || '',
+            isAdmin: parts.admin, isBanned: parts.ban,
+          };
+          cb(me);
+        };
+        const watch = (path, key, pick) => fb.onSnapshot(fb.doc(db, path, u.uid), (s) => { parts[key] = pick(s); push(); }, onError);
+        const stops = [
+          watch('users', 'profile', (s) => s.data() || null),
+          watch('admins', 'admin', (s) => s.exists()),
+          watch('bans', 'ban', (s) => s.exists()),
+        ];
+        stop = () => stops.forEach((f) => f());
+      });
+    },
+    signUp: (email, pw) => fb.createUserWithEmailAndPassword(auth, email, pw),
+    signIn: (email, pw) => fb.signInWithEmailAndPassword(auth, email, pw),
+    signInGoogle: () => fb.signInWithPopup(auth, new fb.GoogleAuthProvider()),
+    resetPassword: (email) => fb.sendPasswordResetEmail(auth, email),
+    signOut: () => fb.signOut(auth),
+    saveProfile: ({ name, bio }) => fb.setDoc(fb.doc(db, 'users', auth.currentUser.uid), { name, bio }),
+    async getProfile(uid) {
+      const s = await fb.getDoc(fb.doc(db, 'users', uid));
+      return s.exists() ? { uid, ...s.data() } : null;
+    },
+    async teacherIds() {
+      return (await fb.getDocs(fb.collection(db, 'admins'))).docs.map((d) => d.id);
+    },
+
+    // `feed` is a topic id, a type id, or '' for everything. Each post stores its
+    // time under feeds.<topic> and feeds.<type>, so no custom index is needed.
+    watchFeed({ feed, max }, cb, onError) {
+      const q = fb.query(posts, fb.orderBy(feed ? new fb.FieldPath('feeds', feed) : 'createdAt', 'desc'), fb.limit(max));
+      return fb.onSnapshot(q, (s) => cb(s.docs.map(read), s.size === max), onError);
+    },
+    async userPosts(uid) {
+      const s = await fb.getDocs(fb.query(posts, fb.where('uid', '==', uid), fb.limit(LIST_MAX)));
+      return s.docs.map(read).sort((a, b) => b.createdAt - a.createdAt);
+    },
+    watchPost: (id, cb, onError) => fb.onSnapshot(postRef(id), (s) => cb(s.exists() ? read(s) : null), onError),
+    watchComments: (id, cb, onError) => fb.onSnapshot(
+      fb.query(fb.collection(db, 'posts', id, 'comments'), fb.orderBy('createdAt'), fb.limit(LIST_MAX)),
+      (s) => cb(s.docs.map(read)), onError),
+
+    async createPost({ type, topic, title, body, link }) {
+      const ref = fb.doc(posts);
+      const now = fb.serverTimestamp();
+      await fb.setDoc(ref, {
+        uid: me.uid, name: me.name, type, topic, title, body, link, createdAt: now,
+        feeds: { [topic]: now, [type]: now },
+        helpful: [], commentCount: 0, lastComment: '', answerId: '',
+      });
+      return ref.id;
+    },
+    deletePost: (id) => fb.deleteDoc(postRef(id)),
+    setHelpful: (id, on) => fb.updateDoc(postRef(id), { helpful: on ? fb.arrayUnion(me.uid) : fb.arrayRemove(me.uid) }),
+    setAnswer: (id, cid) => fb.updateDoc(postRef(id), { answerId: cid }),
+    async addComment(id, body) {
+      const ref = fb.doc(fb.collection(db, 'posts', id, 'comments'));
+      const b = fb.writeBatch(db);
+      b.set(ref, { uid: me.uid, name: me.name, body, createdAt: fb.serverTimestamp() });
+      b.update(postRef(id), { commentCount: fb.increment(1), lastComment: ref.id });
+      await b.commit();
+    },
+    async deleteComment(post, cid) {
+      const b = fb.writeBatch(db);
+      b.delete(commentRef(post.id, cid));
+      const change = { commentCount: fb.increment(-1), lastComment: cid };
+      if (post.answerId === cid) change.answerId = '';
+      b.update(postRef(post.id), change);
+      await b.commit();
+    },
+
+    report: ({ postId, commentId = '', reason }) => fb.setDoc(fb.doc(fb.collection(db, 'reports')), {
+      uid: me.uid, postId, commentId, reason, createdAt: fb.serverTimestamp(),
+    }),
+    // Each report comes back with the reported text, or target: null if it is gone.
+    async listReports() {
+      const s = await fb.getDocs(fb.query(fb.collection(db, 'reports'), fb.orderBy('createdAt', 'desc'), fb.limit(50)));
+      return Promise.all(s.docs.map(read).map(async (r) => {
+        const t = await fb.getDoc(r.commentId ? commentRef(r.postId, r.commentId) : postRef(r.postId));
+        return { ...r, target: t.exists() ? read(t) : null };
+      }));
+    },
+    closeReport: (id) => fb.deleteDoc(fb.doc(db, 'reports', id)),
+    async listBans() {
+      const s = await fb.getDocs(fb.collection(db, 'bans'));
+      return s.docs.map((d) => ({ uid: d.id, name: d.data().name }));
+    },
+    setBan: (uid, name, on) => (on ? fb.setDoc(fb.doc(db, 'bans', uid), { name }) : fb.deleteDoc(fb.doc(db, 'bans', uid))),
+  };
+}

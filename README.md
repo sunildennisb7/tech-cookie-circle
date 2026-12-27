@@ -1,1 +1,47 @@
-# tech-cookie-circle
+# Tech Cookie Circle
+
+A learning-only community that works on phones and computers. People ask questions,
+share resources, post progress, reply, and mark things helpful. Moderators can review
+reports, delete posts and ban people.
+
+Until step 2 is done the app runs in **demo mode**: posts stay in one browser only.
+
+## 1. Put it online for free (GitHub Pages)
+
+1. The repository must be **public** for free hosting.
+2. Open the repository on GitHub, then **Settings > Pages**.
+3. Under **Build and deployment**, choose **Deploy from a branch**, branch **main**, folder **/ (root)**, and save.
+4. After a minute or two the page shows your address: `https://YOUR-NAME.github.io/REPOSITORY/`
+
+## 2. Let people really talk to each other (Firebase free plan)
+
+GitHub Pages only serves files, so accounts and posts are stored in Firebase.
+Use the free **Spark** plan. It needs no payment card and stops at its daily limit instead of charging.
+
+1. Go to <https://console.firebase.google.com> and create a project.
+2. **Authentication > Sign-in method**: turn on **Google** and **Email/Password**.
+3. **Authentication > Settings > Authorized domains**: add `YOUR-NAME.github.io`.
+4. **Firestore Database**: create a database in **production mode**, in a location near your users (for India, Mumbai).
+5. **Firestore Database > Rules**: replace everything with the contents of `firestore.rules`, then **Publish**. Do not skip this. These rules protect people's data.
+6. **Project settings > Your apps**: add a **Web app** and copy its `firebaseConfig` values.
+7. Paste them into `js/config.js` in place of `null`, and commit. These values are meant to be public.
+
+### Make yourself the teacher and moderator
+
+1. Join in the app, then open your user in **Firebase > Authentication** and copy the **User UID**.
+2. In **Firestore Database**, start a collection called `admins` and add a document whose ID is that UID. It needs no fields.
+
+You now have a Teacher badge, a Reports page, and Delete and Ban buttons.
+
+## Change things
+
+- Topics, rules and report reasons: `js/topics.js`
+- Colours: the top of `css/style.css`
+
+## For developers
+
+No build step. `npm start` serves the app at <http://127.0.0.1:8080>.
+
+- `npm install`, then `npm run test:rules` tests the security rules (needs Java 11 or newer).
+- `tests/e2e.cjs` drives the pages in a browser.
+- `npm run vendor` rebuilds `vendor/firebase.js` after a Firebase update.
