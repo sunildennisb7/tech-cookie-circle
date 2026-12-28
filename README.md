@@ -4,7 +4,8 @@ A learning-only community that works on phones and computers. People ask questio
 share resources, post progress, reply, and mark things helpful. Moderators can review
 reports, delete posts and ban people.
 
-Until step 2 is done the app runs in **demo mode**: posts stay in one browser only.
+Live at <https://sunildennisb7.github.io/tech-cookie-circle/>. Without Firebase settings in `js/config.js` it runs in
+**demo mode**, where posts stay in one browser only.
 
 ## 1. Put it online for free (GitHub Pages)
 
