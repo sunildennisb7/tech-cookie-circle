@@ -8,8 +8,11 @@ const dialog = $('#dialog');
 const PAGE = 20;
 const SEARCH_SIZE = 200;
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const useEmulator = location.hostname === '127.0.0.1' && new URLSearchParams(location.search).has('emulator');
-const { createStore } = firebaseConfig || useEmulator
+const useDemo = location.hostname === '127.0.0.1' && new URLSearchParams(location.search).has('demo');
+const { createStore } = (firebaseConfig && !useDemo) || useEmulator
   ? await import('./store-firebase.js') : await import('./store-demo.js');
 const store = createStore(useEmulator ? { apiKey: 'test', projectId: 'demo-circle' } : firebaseConfig, { emulator: useEmulator });
 
@@ -128,7 +131,7 @@ const route = () => {
 function frame() {
   const { page, id } = route();
   const here = page === '' ? '' : page === 'topic' ? id : null;
-  const item = (href, name, color, key) => `<a href="${href}"${here === key ? ' aria-current="page"' : ''} style="--c:${color}">${esc(name)}</a>`;
+  const item = (href, name, color, key) => `<a href="${href}"${here === key ? ' aria-current="page"' : ''} style="--c:${color}" data-topic="${key}">${esc(name)}</a>`;
   $('#topics').innerHTML = item('#/', 'All topics', 'var(--ink)', '') + TOPICS.map((t) => item(`#/topic/${t.id}`, t.name, t.color, t.id)).join('');
 
   $('#account').innerHTML = me?.name
@@ -144,9 +147,76 @@ function frame() {
       <a href="https://www.youtube.com/@tech-cookie" target="_blank" rel="noopener">Tech Cookie on YouTube</a></section>
     ${me?.isAdmin ? '<section><h2>Moderator</h2><a href="#/reports">Review reports</a></section>' : ''}`;
 
+  hero();
   $('#notice').innerHTML = store.demo
     ? '<p class="banner"><strong>Demo mode.</strong> Sample posts only. What you write stays in this browser and nobody else can see it.</p>'
     : me?.isBanned ? '<p class="banner">A moderator has paused your account. You can read posts but not write.</p>' : '';
+}
+
+/* ---------- hero and motion ---------- */
+
+let cookie = null;
+let cookieAsked = false;
+function hero() {
+  const { page, params } = route();
+  const show = page === '' && !params.get('q');
+  $('#hero').hidden = !show;
+  if (!show) return;
+  $('#hero').classList.toggle('compact', !!me?.name);
+  const html = me?.name
+    ? `<h1>What are you learning today, <em>${esc(me.name)}</em>?</h1><p>Ask a question, share what helped you, or log today’s progress.</p>`
+    : `<h1>Learn ethical hacking. <em>Together.</em></h1>
+      <p>A free community for ethical hacking, Kali Linux, Python and cyber safety. Ask in Telugu or English.</p>
+      <div class="row"><button class="btn primary big" data-act="join">Join free</button><a class="btn big" href="#/?type=question">Browse questions</a></div>`;
+  if ($('#hero-text').innerHTML !== html) $('#hero-text').innerHTML = html;
+  if (!cookieAsked) { cookieAsked = true; loadCookie(); }
+}
+async function loadCookie() {
+  const box = $('#cookie');
+  try {
+    if (navigator.connection?.saveData) throw new Error('Data saver is on');
+    const { createCookie } = await import('./cookie3d.js');
+    cookie = createCookie(box, TOPICS, { still: calm });
+  } catch (e) {
+    console.info('Showing the flat cookie instead:', e.message);
+    box.innerHTML = '<img src="icons/icon.svg" alt="">';
+  }
+}
+// Pointing at a topic raises its chips on the 3D cookie.
+for (const type of ['pointerover', 'focusin']) $('#topics').addEventListener(type, (e) => cookie?.highlight(e.target.closest('a')?.dataset.topic || null));
+for (const type of ['pointerleave', 'focusout']) $('#topics').addEventListener(type, () => cookie?.highlight(null));
+
+// Cards lean towards the pointer, and their edge lights up beneath it.
+if (!calm && matchMedia('(hover: hover)').matches) {
+  main.addEventListener('pointermove', (e) => {
+    const el = e.target.closest('.card');
+    if (!el) return;
+    const b = el.getBoundingClientRect();
+    const x = (e.clientX - b.left) / b.width;
+    const y = (e.clientY - b.top) / b.height;
+    el.style.setProperty('--mx', `${x * 100}%`);
+    el.style.setProperty('--my', `${y * 100}%`);
+    el.style.setProperty('--ry', `${(x - 0.5) * 5}deg`);
+    el.style.setProperty('--rx', `${(0.5 - y) * 5}deg`);
+  }, { passive: true });
+}
+// Little cubes fly out when something is marked helpful.
+function sparks(button) {
+  if (calm) return;
+  const b = button.getBoundingClientRect();
+  for (let i = 0; i < 12; i += 1) {
+    const s = document.createElement('i');
+    s.className = 'spark';
+    s.style.left = `${b.left + b.width / 2}px`;
+    s.style.top = `${b.top + b.height / 2}px`;
+    document.body.append(s);
+    const a = (i / 12) * Math.PI * 2;
+    const d = 40 + Math.random() * 40;
+    s.animate([
+      { transform: 'translate(-50%, -50%) rotate3d(1, 1, 0, 0deg)', opacity: 1 },
+      { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px) rotate3d(1, 1, 0, 400deg) scale(.2)`, opacity: 0 },
+    ], { duration: 650, easing: 'cubic-bezier(.1,.7,.3,1)' }).onfinish = () => s.remove();
+  }
 }
 
 /* ---------- pieces ---------- */
@@ -189,7 +259,7 @@ function feedPage(topic, params) {
   const t = topic && topicOf(topic);
   const base = topic ? `#/topic/${topic}` : '#/';
   main.innerHTML = `
-    <h1${t ? ` class="topic-title" style="--c:${t.color}"` : ''}>${q ? `Results for “${esc(q)}”` : t ? esc(t.name) : 'What are you learning today?'}</h1>
+    ${q ? `<h1>Results for “${esc(q)}”</h1>` : t ? `<h1 class="topic-title" style="--c:${t.color}">${esc(t.name)}</h1>` : ''}
     ${q ? `<p class="quiet">Looking through the latest ${SEARCH_SIZE} posts. <a href="#/">Clear search</a></p>`
       : `<div class="filters">${[{ id: '', plural: 'Everything' }, ...TYPES].map((x) => `<a href="${base}${x.id ? `?type=${x.id}` : ''}"${x.id === type ? ' aria-current="true"' : ''}>${x.plural}</a>`).join('')}</div>`}
     <ul class="feed" id="feed"><li class="quiet">Loading posts…</li></ul>
@@ -197,6 +267,7 @@ function feedPage(topic, params) {
   const list = $('#feed');
   const more = $('#more');
   let max = q ? SEARCH_SIZE : PAGE;
+  let first = true;
   let stop = () => {};
   const load = () => {
     stop();
@@ -206,6 +277,11 @@ function feedPage(topic, params) {
         && (!q || `${p.title} ${p.body} ${p.name} ${topicOf(p.topic).name}`.toLowerCase().includes(q)));
       paint(list, shown.map(card).join('') || `<li class="empty">${q ? 'No posts match. Try another word, or ask it as a question.'
         : hasMore ? 'None in the newest posts. Older posts may have some.' : 'Nothing here yet. Be the first to post.'}</li>`);
+      if (first && !calm) {
+        first = false;
+        list.classList.add('enter');
+        setTimeout(() => list.classList.remove('enter'), 1200);
+      }
       more.hidden = !!q || !hasMore;
     }, failed(list));
   };
@@ -333,7 +409,17 @@ function render() {
     (page === 'reports' ? reportsPage() : userPage(page === 'me' ? me.uid : id)).catch(failed(main));
   } else feedPage('', params);
 }
-window.addEventListener('hashchange', () => { closeDialog(); render(); window.scrollTo(0, 0); main.focus({ preventScroll: true }); });
+let lastPath = route().page + route().id;
+window.addEventListener('hashchange', () => {
+  closeDialog();
+  render();
+  const path = route().page + route().id;
+  // Switching a filter on the same page should not jump back to the top.
+  if (path !== lastPath || route().params.get('q')) window.scrollTo(0, 0);
+  lastPath = path;
+  main.focus({ preventScroll: true });
+  if (!calm) main.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' });
+});
 
 /* ---------- actions ---------- */
 
@@ -374,7 +460,10 @@ const ACTIONS = {
   signout: () => store.signOut().then(closeDialog),
   'edit-profile': nameDialog,
   compose: () => needMember(composeDialog),
-  helpful: (b) => needMember(() => store.setHelpful(b.dataset.id, !b.dataset.on).catch(showError)),
+  helpful: (b) => needMember(() => {
+    if (!b.dataset.on) sparks(b);
+    store.setHelpful(b.dataset.id, !b.dataset.on).catch(showError);
+  }),
   answer: (b) => store.setAnswer(current.id, current.post().answerId === b.dataset.cid ? '' : b.dataset.cid).catch(showError),
   async share() {
     try { await navigator.clipboard.writeText(location.href); toast('Link copied'); } catch { toast('Copy the address from your browser bar.'); }
@@ -408,7 +497,8 @@ const FORMS = {
     const name = f.name.trim().replace(/\s+/g, ' ');
     if (name.length < 2) throw friendly('Use a name with at least 2 characters.');
     await store.saveProfile({ name, bio: f.bio.trim() });
-    closeDialog();
+    // On a slow connection the person may already have moved on to another dialog.
+    if (dialog.contains(form)) closeDialog();
     if (route().page === 'me') render();
   },
   async post(form, f) {

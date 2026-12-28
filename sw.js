@@ -1,7 +1,10 @@
 // Lets the app open without a connection. Always prefers the newest files when online.
-const CACHE = 'circle-v1';
+const CACHE = 'circle-v2';
 self.addEventListener('install', () => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (e) => e.waitUntil((async () => {
+  for (const key of await caches.keys()) if (key.startsWith('circle-') && key !== CACHE) await caches.delete(key);
+  await self.clients.claim();
+})()));
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith((async () => {

@@ -37,12 +37,13 @@ You now have a Teacher badge, a Reports page, and Delete and Ban buttons.
 ## Change things
 
 - Topics, rules and report reasons: `js/topics.js`
-- Colours: the top of `css/style.css`
+- Colours and fonts: the top of `css/style.css`
+- The 3D cookie: `js/cookie3d.js`
 
 ## For developers
 
-No build step. `npm start` serves the app at <http://127.0.0.1:8080>.
+No build step. `npm start` serves the app at <http://127.0.0.1:8080>. Add `?demo` to use sample posts instead of the real database.
 
 - `npm install`, then `npm run test:rules` tests the security rules (needs Java 11 or newer).
 - `tests/e2e.cjs` drives the pages in a browser.
-- `npm run vendor` rebuilds `vendor/firebase.js` after a Firebase update.
+- `npm run vendor` rebuilds the files in `vendor/` after a Firebase or Three.js update.

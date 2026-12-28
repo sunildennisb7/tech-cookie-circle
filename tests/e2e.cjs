@@ -3,7 +3,7 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert');
 const [mode, out] = process.argv.slice(2);
-const base = 'http://127.0.0.1:8080/' + (mode === 'live' ? '?emulator' : '');
+const base = 'http://127.0.0.1:8080/' + (mode === 'live' ? '?emulator' : '?demo');
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
@@ -44,7 +44,7 @@ const base = 'http://127.0.0.1:8080/' + (mode === 'live' ? '?emulator' : '');
   };
 
   const ann = await open({ viewport: { width: 1280, height: 850 } });
-  if (mode === 'demo') { await ann.waitForSelector('.card'); await shot(ann, 'desktop'); }
+  if (mode === 'demo') { await ann.waitForSelector('#cookie canvas'); await ann.waitForTimeout(6000); await shot(ann, 'desktop'); }
   await join(ann, 'Ann');
   await compose(ann, 'తెలుగు <b>loops</b> question', 'Why?<img src=x onerror="window.hacked=1">\n```\nfor i in range(3): print(i)\n```\nsee https://example.com/a.', 'https://youtu.be/dQw4w9WgXcQ');
   assert.equal(await ann.evaluate(() => window.hacked), undefined);
@@ -72,6 +72,11 @@ const base = 'http://127.0.0.1:8080/' + (mode === 'live' ? '?emulator' : '');
     await ann.click('[data-act=answer]');
     await bob.waitForSelector('.comment.best');
     await noSideways(bob);
+    await ann.evaluate(() => { location.hash = '#/'; });
+    await ann.waitForSelector('.hero.compact');
+    await ann.waitForTimeout(3000);
+    await shot(ann, 'member-home');
+    await ann.evaluate((h) => { location.hash = h; }, hash);
     await shot(bob, 'phone-post');
     await bob.click('#post-actions [data-act=report]');
     await bob.click('[data-form=report] [type=submit]');
@@ -125,13 +130,16 @@ const base = 'http://127.0.0.1:8080/' + (mode === 'live' ? '?emulator' : '');
     assert.equal(await ann.locator('.card').count(), 1);
     const mob = await open(phone);
     await mob.waitForSelector('.card');
+    await mob.waitForSelector('#cookie canvas');
+    await mob.waitForTimeout(6000);
     await noSideways(mob);
     await shot(mob, 'phone');
-    const dark = await open({ ...phone, colorScheme: 'dark' });
+    const dark = await open({ ...phone, reducedMotion: 'reduce' });
+    await dark.waitForSelector('#cookie canvas');
     await dark.evaluate(() => { location.hash = '#/post/s1'; });
     await dark.waitForSelector('.comment.best');
     await noSideways(dark);
-    await shot(dark, 'phone-dark');
+    await shot(dark, 'phone-calm');
     await compose(ann, 'To be deleted', '');
     await ann.click('[data-act=delete-post]');
     await ann.click('[data-form=confirm] [type=submit]');
@@ -141,4 +149,4 @@ const base = 'http://127.0.0.1:8080/' + (mode === 'live' ? '?emulator' : '');
   assert.deepEqual(real, []);
   console.log(mode, 'passed');
   await browser.close();
-})().catch((e) => { console.error(mode, 'FAILED', e.message); process.exit(1); });
+})().catch((e) => { console.error(mode, 'FAILED', e.stack); process.exit(1); });
