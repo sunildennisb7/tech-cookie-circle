@@ -36,6 +36,7 @@ You now have a Teacher badge, a Reports page, and Delete and Ban buttons.
 
 ## Change things
 
+- Languages (English, Tinglish, Telugu, Hindi): `js/translations.js`. If you change any English text elsewhere, change it there too.
 - Topics, rules and report reasons: `js/topics.js`
 - Colours and fonts: the top of `css/style.css`
 - The 3D cookie: `js/cookie3d.js`
@@ -45,5 +46,6 @@ You now have a Teacher badge, a Reports page, and Delete and Ban buttons.
 No build step. `npm start` serves the app at <http://127.0.0.1:8080>. Add `?demo` to use sample posts instead of the real database.
 
 - `npm install`, then `npm run test:rules` tests the security rules (needs Java 11 or newer).
-- `tests/e2e.cjs` drives the pages in a browser.
+- `npm run test:text` checks that every text has all its translations.
+- `tests/e2e.cjs` and `tests/languages.cjs` drive the pages in a browser.
 - `npm run vendor` rebuilds the files in `vendor/` after a Firebase or Three.js update.

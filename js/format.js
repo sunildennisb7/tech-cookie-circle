@@ -1,3 +1,5 @@
+import { tr, dateLocale } from './i18n.js';
+
 const MAP = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => MAP[c]);
 
@@ -35,9 +37,9 @@ export const plain = (s) => s.replace(/```(?:[a-z]*\n)?/g, ' ').replace(/`/g, ''
 
 export function ago(ms) {
   const m = Math.floor((Date.now() - ms) / 60000);
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m} min ago`;
-  if (m < 1440) return `${Math.floor(m / 60)} h ago`;
-  if (m < 10080) return `${Math.floor(m / 1440)} d ago`;
-  return new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  if (m < 1) return tr('just now');
+  if (m < 60) return tr('{n} min ago', { n: m });
+  if (m < 1440) return tr('{n} h ago', { n: Math.floor(m / 60) });
+  if (m < 10080) return tr('{n} d ago', { n: Math.floor(m / 1440) });
+  return new Date(ms).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }

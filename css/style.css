@@ -3,13 +3,15 @@
 @font-face { font-family: "Geist Mono"; src: url(../fonts/geist-mono-latin-wght-normal.woff2) format("woff2"); font-weight: 100 900; font-display: swap; }
 @font-face { font-family: "Anek Telugu"; src: url(../fonts/anek-telugu-telugu-wght-normal.woff2) format("woff2"); font-weight: 100 800; font-display: swap; unicode-range: U+C00-C7F, U+25CC; }
 
+@font-face { font-family: "Anek Devanagari"; src: url(../fonts/anek-devanagari-devanagari-wght-normal.woff2) format("woff2"); font-weight: 100 800; font-display: swap; unicode-range: U+900-97F, U+A8E0-A8FF; }
+
 :root {
   color-scheme: dark;
   --bg: #070b14; --panel: #0e1524; --raised: #16203a; --line: #253353; --edge: #62759f;
   --ink: #eaf1ff; --soft: #a3b2d1; --cyan: #3fdcff; --amber: #ffb938; --on-amber: #1b1000; --bad: #ff8d86; --good: #2ee6a0;
-  --title: Oxanium, "Anek Telugu", system-ui, sans-serif;
-  --text: Geist, "Anek Telugu", system-ui, sans-serif;
-  --mono: "Geist Mono", "Anek Telugu", ui-monospace, Consolas, monospace;
+  --title: Oxanium, "Anek Telugu", "Anek Devanagari", system-ui, sans-serif;
+  --text: Geist, "Anek Telugu", "Anek Devanagari", system-ui, sans-serif;
+  --mono: "Geist Mono", "Anek Telugu", "Anek Devanagari", ui-monospace, Consolas, monospace;
   --cut: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 18px 100%, 0 calc(100% - 18px));
   --cut-small: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 9px 100%, 0 calc(100% - 9px));
   --out: cubic-bezier(.2, .8, .2, 1);
@@ -45,6 +47,11 @@ button { cursor: pointer; }
 .avatar:focus-visible { background: #fff; }
 .banner { margin: 0; padding: 9px 20px; background: #33240a; color: #ffdc9a; text-align: center; font-size: .94rem; }
 
+.language { position: relative; display: block; margin: 0; }
+.language svg { position: absolute; left: 11px; top: 12px; color: var(--cyan); pointer-events: none; }
+.language select { width: auto; margin: 0; min-height: 42px; padding: 8px 10px 8px 36px; border-color: var(--line); background: var(--panel); cursor: pointer; }
+.language option { background: var(--panel); }
+
 /* Hero */
 .hero { position: relative; max-width: 1200px; margin: 0 auto; padding: 0 20px; min-height: 470px; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; }
 .hero h1 { font-size: clamp(2.1rem, 5.2vw, 3.9rem); line-height: 1.04; font-weight: 800; overflow-wrap: anywhere; }
@@ -58,6 +65,11 @@ button { cursor: pointer; }
 .hero.compact .hero-art { min-height: 250px; }
 .hero.compact h1 { font-size: clamp(1.7rem, 3.4vw, 2.6rem); }
 .hero.compact p { margin: 12px 0; font-size: 1rem; }
+
+/* Telugu and Hindi letters stack above and below the line, so they need more room. */
+html:is([lang=te], [lang=hi]) :is(h1, h2) { line-height: 1.35; }
+html:is([lang=te], [lang=hi]) .hero h1 { line-height: 1.25; font-size: clamp(1.9rem, 4.4vw, 3.2rem); }
+html:is([lang=te], [lang=hi]) .hero.compact h1 { font-size: clamp(1.5rem, 3vw, 2.2rem); }
 
 /* Layout */
 .layout { max-width: 1200px; margin: 0 auto; padding: 26px 20px 70px; display: grid; grid-template-columns: 186px minmax(0, 1fr) 250px; gap: 34px; align-items: start; }
@@ -161,8 +173,9 @@ dialog::backdrop { background: #03060dcc; backdrop-filter: blur(5px); }
 @media (max-width: 1040px) { .layout { grid-template-columns: 176px minmax(0, 1fr); } .side { grid-column: 2; position: static; } }
 @media (max-width: 720px) {
   .top { flex-wrap: wrap; gap: 8px 12px; padding: 10px 16px; }
-  .account { margin-left: auto; } .account [data-act=compose], .account .avatar { display: none; }
-  .search { order: 3; flex-basis: 100%; max-width: none; }
+  .brand { flex: 1 0 auto; }
+  .account { order: 1; } .account [data-act=compose], .account .avatar { display: none; }
+  .search { order: 2; flex: 1 1 calc(100% - 150px); margin: 0; max-width: none; } .language { order: 3; }
   .hero { display: block; min-height: 0; padding: 26px 16px 0; }
   .hero .hero-art { min-height: 0; height: 270px; margin: 6px -16px 0; }
   .hero p { font-size: 1.02rem; margin: 14px 0 20px; }
@@ -177,3 +190,4 @@ dialog::backdrop { background: #03060dcc; backdrop-filter: blur(5px); }
   .tabbar a, .tabbar button { display: grid; place-items: center; min-height: 46px; border: 0; background: none; color: var(--soft); text-decoration: none; border-radius: 4px; font-family: var(--title); font-weight: 600; }
   .tabbar a[aria-current] { color: var(--amber); } .tabbar button { background: var(--amber); color: var(--on-amber); font-weight: 700; }
 }
+@media (max-width: 420px) { .brand { font-size: 1rem; gap: 5px; } .brand img { width: 26px; height: 26px; } .account .btn { padding-inline: 12px; font-size: .94rem; } }

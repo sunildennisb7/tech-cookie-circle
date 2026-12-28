@@ -1,0 +1,34 @@
+// Checks that every text the app shows has all three translations.
+import { test } from 'node:test';
+import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
+import TEXT from '../js/translations.js';
+import { TOPICS, TYPES, REPORT_REASONS, RULES } from '../js/topics.js';
+import { MESSAGES } from '../js/messages.js';
+
+const code = ['app', 'format'].map((f) => readFileSync(`js/${f}.js`, 'utf8')).join('\n');
+const used = new Set([
+  ...[...code.matchAll(/\btr\(([^)]*?)[,)]/g)].flatMap((m) => [...m[1].matchAll(/'((?:[^'\\]|\\.)+)'/g)].map((x) => x[1])),
+  ...TOPICS.map((t) => t.name), ...TYPES.flatMap((t) => [t.name, t.plural, t.hint]),
+  ...REPORT_REASONS, ...RULES, ...Object.values(MESSAGES), 'Everything',
+]);
+used.delete('question');
+const marks = (s) => (s.match(/\{\w+\}|\*/g) || []).sort().join();
+
+test('nothing is missing', () => {
+  for (const key of used) assert(TEXT[key], `No translation for: ${key}`);
+});
+test('nothing is left over', () => {
+  // Texts with brackets inside are found by looking for them in the code.
+  for (const key of Object.keys(TEXT)) assert(used.has(key) || code.includes(`'${key}'`), `Not used: ${key}`);
+});
+test('each has three languages, the right letters and the same placeholders', () => {
+  for (const [key, list] of Object.entries(TEXT)) {
+    assert.equal(list.length, 3, key);
+    const [latin, telugu, hindi] = list;
+    assert(!/[^\u0000-\u024F\u2000-\u206F]/.test(latin), `Tinglish letters: ${key}`);
+    assert(/[\u0C00-\u0C7F]/.test(telugu) && !/[\u0900-\u0963]/.test(telugu), `Telugu letters: ${key}`);
+    assert(/[\u0900-\u097F]/.test(hindi) && !/[\u0C00-\u0C7F]/.test(hindi), `Hindi letters: ${key}`);
+    for (const t of list) { assert.equal(marks(t), marks(key), key); assert(!/[<>"]/.test(t), key); }
+  }
+});

@@ -1,5 +1,7 @@
 import { firebaseConfig } from './config.js';
 import { TOPICS, TYPES, REPORT_REASONS, RULES } from './topics.js';
+import { MESSAGES } from './messages.js';
+import { LANGUAGES, language, setLanguage, tr } from './i18n.js';
 import { esc, safeUrl, youtubeId, rich, plain, ago } from './format.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -26,27 +28,13 @@ let afterSignIn = null;
 const topicOf = (id) => TOPICS.find((t) => t.id === id) || { id, name: id, color: '#777' };
 const typeOf = (id) => TYPES.find((t) => t.id === id) || TYPES[0];
 const isMine = (x) => me && x.uid === me.uid;
-const options = (list, chosen) => list.map((o) => `<option value="${o.id}"${o.id === chosen ? ' selected' : ''}>${esc(o.name)}</option>`).join('');
+const options = (list, chosen) => list.map((o) => `<option value="${o.id}"${o.id === chosen ? ' selected' : ''}>${esc(tr(o.name))}</option>`).join('');
 
 /* ---------- messages and dialogs ---------- */
 
-const MESSAGES = {
-  'auth/invalid-credential': 'That email and password do not match. Try again or reset your password.',
-  'auth/email-already-in-use': 'That email already has an account. Choose Sign in instead.',
-  'auth/weak-password': 'Use a password with at least 6 characters.',
-  'auth/invalid-email': 'Check the email address and try again.',
-  'auth/too-many-requests': 'Too many tries. Wait a few minutes and try again.',
-  'auth/popup-blocked': 'Your browser blocked the Google window. Allow pop-ups and try again.',
-  'auth/unauthorized-domain': 'This web address is not allowed to sign people in yet. The owner needs to add it in Firebase (README, step 2).',
-  'auth/operation-not-allowed': 'This way of signing in is not turned on yet. The owner can turn it on in Firebase (README, step 2).',
-  'auth/network-request-failed': 'No connection. Check your internet and try again.',
-  unavailable: 'No connection. Check your internet and try again.',
-  'permission-denied': 'You do not have permission to do that.',
-  'resource-exhausted': 'The community has reached its free limit for today. Try again tomorrow.',
-};
 const explain = (e) => {
   console.error(e);
-  return MESSAGES[e?.code] || 'Something went wrong. Please try again.';
+  return tr(MESSAGES[e?.code] || tr('Something went wrong. Please try again.'));
 };
 let toastTimer;
 function toast(text) {
@@ -58,7 +46,7 @@ const showError = (e) => toast(explain(e));
 
 function openDialog(title, html, { locked = false } = {}) {
   dialog.innerHTML = `<div class="dialog-head"><h2 id="dialog-title">${esc(title)}</h2>
-    ${locked ? '' : '<button type="button" class="close" data-act="close" aria-label="Close">×</button>'}</div>${html}`;
+    ${locked ? '' : `<button type="button" class="close" data-act="close" aria-label="${tr('Close')}">×</button>`}</div>${html}`;
   dialog.dataset.locked = locked ? '1' : '';
   if (!dialog.open) dialog.showModal();
 }
@@ -82,39 +70,39 @@ const friendly = (text) => Object.assign(new Error(text), { friendly: text });
 function signInDialog(mode = 'in') {
   if (store.demo) { nameDialog(); return; }
   const up = mode === 'up';
-  openDialog(up ? 'Create your account' : 'Sign in', `
-    <button type="button" class="btn wide" data-act="google">Continue with Google</button>
-    <p class="or">or use your email</p>
+  openDialog(up ? tr('Create your account') : tr('Sign in'), `
+    <button type="button" class="btn wide" data-act="google">${tr('Continue with Google')}</button>
+    <p class="or">${tr('or use your email')}</p>
     <form data-form="auth" data-mode="${mode}">
-      <label>Email<input type="email" name="email" required autocomplete="email"></label>
-      <label>Password<input type="password" name="password" required minlength="6" autocomplete="${up ? 'new' : 'current'}-password"></label>
+      <label>${tr('Email')}<input type="email" name="email" required autocomplete="email"></label>
+      <label>${tr('Password')}<input type="password" name="password" required minlength="6" autocomplete="${up ? 'new' : 'current'}-password"></label>
       <p class="error" role="alert"></p>
-      <button type="submit" class="btn primary wide">${up ? 'Create account' : 'Sign in'}</button>
+      <button type="submit" class="btn primary wide">${up ? tr('Create account') : tr('Sign in')}</button>
     </form>
     <p class="switch">${up
-      ? 'Already have an account? <button type="button" class="link" data-act="signin">Sign in</button>'
-      : 'New here? <button type="button" class="link" data-act="signup">Create an account</button> · <button type="button" class="link" data-act="reset">Forgot password</button>'}</p>`);
+      ? `${tr('Already have an account?')} <button type="button" class="link" data-act="signin">${tr('Sign in')}</button>`
+      : `${tr('New here?')} <button type="button" class="link" data-act="signup">${tr('Create an account')}</button> · <button type="button" class="link" data-act="reset">${tr('Forgot password')}</button>`}</p>`);
 }
 
 function nameDialog() {
   const first = !me?.name;
-  openDialog(first ? 'Choose your public name' : 'Edit your profile', `
+  openDialog(first ? tr('Choose your public name') : tr('Edit your profile'), `
     <form data-form="profile">
-      <label>Name<input name="name" required minlength="2" maxlength="40" value="${esc(me?.name || me?.suggestedName)}" autocomplete="nickname">
-        <small>Everyone can see this. A nickname is fine.</small></label>
-      <label>What are you learning? (optional)<textarea name="bio" rows="2" maxlength="300">${esc(me?.bio)}</textarea></label>
-      ${first ? `<fieldset class="agree"><legend>Our rules</legend><ul>${RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>
-        <label class="check"><input type="checkbox" required> I agree to follow these rules</label></fieldset>` : ''}
+      <label>${tr('Name')}<input name="name" required minlength="2" maxlength="40" value="${esc(me?.name || me?.suggestedName)}" autocomplete="nickname">
+        <small>${tr('Everyone can see this. A nickname is fine.')}</small></label>
+      <label>${tr('What are you learning? (optional)')}<textarea name="bio" rows="2" maxlength="300">${esc(me?.bio)}</textarea></label>
+      ${first ? `<fieldset class="agree"><legend>${tr('Our rules')}</legend><ul>${RULES.map((r) => `<li>${esc(tr(r))}</li>`).join('')}</ul>
+        <label class="check"><input type="checkbox" required> ${tr('I agree to follow these rules')}</label></fieldset>` : ''}
       <p class="error" role="alert"></p>
-      <button type="submit" class="btn primary wide">${first ? 'Join the circle' : 'Save profile'}</button>
+      <button type="submit" class="btn primary wide">${first ? tr('Join the circle') : tr('Save profile')}</button>
     </form>
-    ${first && !store.demo ? '<p class="switch"><button type="button" class="link" data-act="signout">Sign out</button></p>' : ''}`,
+    ${first && !store.demo ? `<p class="switch"><button type="button" class="link" data-act="signout">${tr('Sign out')}</button></p>` : ''}`,
   { locked: first && !store.demo });
 }
 
 // Runs `then` now if the person can take part, or after they have signed in.
 function needMember(then) {
-  if (me?.isBanned) { toast('A moderator has paused your account, so you cannot post.'); return; }
+  if (me?.isBanned) { toast(tr('A moderator has paused your account, so you cannot post.')); return; }
   if (me?.name) { then(); return; }
   if (me) nameDialog(); else signInDialog('up');
   afterSignIn = then;
@@ -128,29 +116,49 @@ const route = () => {
   return { page, id: decodeURIComponent(id), params: new URLSearchParams(qs) };
 };
 
+// Text that sits in index.html rather than being drawn by this file.
+function applyLanguage() {
+  document.documentElement.lang = language;
+  $('.skip').textContent = tr('Skip to posts');
+  $('.search input').placeholder = tr('Search posts');
+  $('.search input').setAttribute('aria-label', tr('Search posts'));
+  $('#language').setAttribute('aria-label', tr('Language'));
+  $('#topics').setAttribute('aria-label', tr('Topics'));
+  $('#tabbar').setAttribute('aria-label', tr('Main menu'));
+}
+$('#language').innerHTML = LANGUAGES.map((l) => `<option value="${l.id}" lang="${l.id}">${l.name}</option>`).join('');
+$('#language').value = language;
+$('#language').addEventListener('change', (e) => {
+  const draft = $('.reply textarea')?.value;
+  setLanguage(e.target.value);
+  applyLanguage();
+  render();
+  if (draft) $('.reply textarea').value = draft;
+});
+
 function frame() {
   const { page, id } = route();
   const here = page === '' ? '' : page === 'topic' ? id : null;
   const item = (href, name, color, key) => `<a href="${href}"${here === key ? ' aria-current="page"' : ''} style="--c:${color}" data-topic="${key}">${esc(name)}</a>`;
-  $('#topics').innerHTML = item('#/', 'All topics', 'var(--ink)', '') + TOPICS.map((t) => item(`#/topic/${t.id}`, t.name, t.color, t.id)).join('');
+  $('#topics').innerHTML = item('#/', tr('All topics'), 'var(--ink)', '') + TOPICS.map((t) => item(`#/topic/${t.id}`, tr(t.name), t.color, t.id)).join('');
 
   $('#account').innerHTML = me?.name
-    ? `<button class="btn primary" data-act="compose">New post</button><a class="avatar" href="#/me" aria-label="Your profile">${esc([...me.name][0].toUpperCase())}</a>`
-    : `<button class="btn primary" data-act="join">${me ? 'Finish joining' : 'Join'}</button>`;
+    ? `<button class="btn primary" data-act="compose">${tr('New post')}</button><a class="avatar" href="#/me" aria-label="${tr('Your profile')}">${esc([...me.name][0].toUpperCase())}</a>`
+    : `<button class="btn primary" data-act="join">${me ? tr('Finish joining') : tr('Join')}</button>`;
 
   const tab = (href, name, key) => `<a href="${href}"${page === key ? ' aria-current="page"' : ''}>${name}</a>`;
-  $('#tabbar').innerHTML = `${tab('#/', 'Home', '')}<button data-act="compose">New post</button>${tab('#/me', 'Profile', 'me')}`;
+  $('#tabbar').innerHTML = `${tab('#/', tr('Home'), '')}<button data-act="compose">${tr('New post')}</button>${tab('#/me', tr('Profile'), 'me')}`;
 
   $('#side').innerHTML = `
-    <section><h2>House rules</h2><ol>${RULES.map((r) => `<li>${esc(r)}</li>`).join('')}</ol></section>
-    <section><h2>Learn with videos</h2><p>Free lessons in Telugu on ethical hacking, Kali Linux and Python.</p>
-      <a href="https://www.youtube.com/@tech-cookie" target="_blank" rel="noopener">Tech Cookie on YouTube</a></section>
-    ${me?.isAdmin ? '<section><h2>Moderator</h2><a href="#/reports">Review reports</a></section>' : ''}`;
+    <section><h2>${tr('House rules')}</h2><ol>${RULES.map((r) => `<li>${esc(tr(r))}</li>`).join('')}</ol></section>
+    <section><h2>${tr('Learn with videos')}</h2><p>${tr('Free lessons in Telugu on ethical hacking, Kali Linux and Python.')}</p>
+      <a href="https://www.youtube.com/@tech-cookie" target="_blank" rel="noopener">${tr('Tech Cookie on YouTube')}</a></section>
+    ${me?.isAdmin ? `<section><h2>${tr('Moderator')}</h2><a href="#/reports">${tr('Review reports')}</a></section>` : ''}`;
 
   hero();
   $('#notice').innerHTML = store.demo
-    ? '<p class="banner"><strong>Demo mode.</strong> Sample posts only. What you write stays in this browser and nobody else can see it.</p>'
-    : me?.isBanned ? '<p class="banner">A moderator has paused your account. You can read posts but not write.</p>' : '';
+    ? `<p class="banner"><strong>${tr('Demo mode.')}</strong> ${tr('Sample posts only. What you write stays in this browser and nobody else can see it.')}</p>`
+    : me?.isBanned ? `<p class="banner">${tr('A moderator has paused your account. You can read posts but not write.')}</p>` : '';
 }
 
 /* ---------- hero and motion ---------- */
@@ -164,10 +172,10 @@ function hero() {
   if (!show) return;
   $('#hero').classList.toggle('compact', !!me?.name);
   const html = me?.name
-    ? `<h1>What are you learning today, <em>${esc(me.name)}</em>?</h1><p>Ask a question, share what helped you, or log today’s progress.</p>`
-    : `<h1>Learn ethical hacking. <em>Together.</em></h1>
-      <p>A free community for ethical hacking, Kali Linux, Python and cyber safety. Ask in Telugu or English.</p>
-      <div class="row"><button class="btn primary big" data-act="join">Join free</button><a class="btn big" href="#/?type=question">Browse questions</a></div>`;
+    ? `<h1>${tr('What are you learning today, {name}?', { name: `<em>${esc(me.name)}</em>` })}</h1><p>${tr('Ask a question, share what helped you, or log today’s progress.')}</p>`
+    : `<h1>${tr('Learn ethical hacking. *Together.*').replace(/\*(.+?)\*/, '<em>$1</em>')}</h1>
+      <p>${tr('A free community for ethical hacking, Kali Linux, Python and cyber safety. Ask in any language you like.')}</p>
+      <div class="row"><button class="btn primary big" data-act="join">${tr('Join free')}</button><a class="btn big" href="#/?type=question">${tr('Browse questions')}</a></div>`;
   if ($('#hero-text').innerHTML !== html) $('#hero-text').innerHTML = html;
   if (!cookieAsked) { cookieAsked = true; loadCookie(); }
 }
@@ -179,7 +187,7 @@ async function loadCookie() {
     cookie = createCookie(box, TOPICS, { still: calm });
   } catch (e) {
     console.info('Showing the flat cookie instead:', e.message);
-    box.innerHTML = '<img src="icons/icon.svg" alt="">';
+    box.innerHTML = `<img src="icons/icon.svg" alt="">`;
   }
 }
 // Pointing at a topic raises its chips on the 3D cookie.
@@ -221,21 +229,21 @@ function sparks(button) {
 
 /* ---------- pieces ---------- */
 
-const person = (x) => `<a href="#/user/${encodeURIComponent(x.uid)}">${esc(x.name)}</a>${teachers.has(x.uid) ? ' <span class="teacher">Teacher</span>' : ''}`;
-const meta = (p) => `<p class="meta"><a class="topic" href="#/topic/${esc(p.topic)}">${esc(topicOf(p.topic).name)}</a> ${person(p)} <time>${ago(p.createdAt)}</time></p>`;
+const person = (x) => `<a href="#/user/${encodeURIComponent(x.uid)}">${esc(x.name)}</a>${teachers.has(x.uid) ? ` <span class="teacher">${tr('Teacher')}</span>` : ''}`;
+const meta = (p) => `<p class="meta"><a class="topic" href="#/topic/${esc(p.topic)}">${esc(tr(topicOf(p.topic).name))}</a> ${person(p)} <time>${ago(p.createdAt)}</time></p>`;
 const helpfulButton = (p) => {
   const on = me && p.helpful.includes(me.uid);
-  return `<button class="helpful" id="h-${esc(p.id)}" data-act="helpful" data-id="${esc(p.id)}" data-on="${on ? 1 : ''}" aria-pressed="${!!on}">Helpful${p.helpful.length ? ` <b>${p.helpful.length}</b>` : ''}</button>`;
+  return `<button class="helpful" id="h-${esc(p.id)}" data-act="helpful" data-id="${esc(p.id)}" data-on="${on ? 1 : ''}" aria-pressed="${!!on}">${tr('Helpful')}${p.helpful.length ? ` <b>${p.helpful.length}</b>` : ''}</button>`;
 };
 const replies = (p) => {
-  const word = p.type === 'question' ? 'answer' : 'reply';
   const n = p.commentCount;
-  return n === 0 ? (p.type === 'question' ? 'Needs an answer' : 'No replies yet') : `${n} ${n === 1 ? word : word === 'reply' ? 'replies' : 'answers'}`;
+  if (p.type === 'question') return n === 0 ? tr('Needs an answer') : tr(n === 1 ? '{n} answer' : '{n} answers', { n });
+  return n === 0 ? tr('No replies yet') : tr(n === 1 ? '{n} reply' : '{n} replies', { n });
 };
 const card = (p) => {
   const text = plain(p.body);
   return `<li class="card" style="--c:${topicOf(p.topic).color}">
-    <p class="kind">${typeOf(p.type).name}${p.answerId ? ' <span class="solved">Answered</span>' : ''}</p>
+    <p class="kind">${tr(typeOf(p.type).name)}${p.answerId ? ` <span class="solved">${tr('Answered')}</span>` : ''}</p>
     <h2><a href="#/post/${esc(p.id)}">${esc(p.title)}</a></h2>
     ${text ? `<p class="excerpt">${esc(text.slice(0, 220))}${text.length > 220 ? '…' : ''}</p>` : ''}
     ${meta(p)}
@@ -259,11 +267,11 @@ function feedPage(topic, params) {
   const t = topic && topicOf(topic);
   const base = topic ? `#/topic/${topic}` : '#/';
   main.innerHTML = `
-    ${q ? `<h1>Results for “${esc(q)}”</h1>` : t ? `<h1 class="topic-title" style="--c:${t.color}">${esc(t.name)}</h1>` : ''}
-    ${q ? `<p class="quiet">Looking through the latest ${SEARCH_SIZE} posts. <a href="#/">Clear search</a></p>`
-      : `<div class="filters">${[{ id: '', plural: 'Everything' }, ...TYPES].map((x) => `<a href="${base}${x.id ? `?type=${x.id}` : ''}"${x.id === type ? ' aria-current="true"' : ''}>${x.plural}</a>`).join('')}</div>`}
-    <ul class="feed" id="feed"><li class="quiet">Loading posts…</li></ul>
-    <button class="btn wide" id="more" hidden>Show older posts</button>`;
+    ${q ? `<h1>${tr('Results for “{q}”', { q: esc(q) })}</h1>` : t ? `<h1 class="topic-title" style="--c:${t.color}">${esc(tr(t.name))}</h1>` : ''}
+    ${q ? `<p class="quiet">${tr('Looking through the latest {n} posts.', { n: SEARCH_SIZE })} <a href="#/">${tr('Clear search')}</a></p>`
+      : `<div class="filters">${[{ id: '', plural: 'Everything' }, ...TYPES].map((x) => `<a href="${base}${x.id ? `?type=${x.id}` : ''}"${x.id === type ? ' aria-current="true"' : ''}>${tr(x.plural)}</a>`).join('')}</div>`}
+    <ul class="feed" id="feed"><li class="quiet">${tr('Loading posts…')}</li></ul>
+    <button class="btn wide" id="more" hidden>${tr('Show older posts')}</button>`;
   const list = $('#feed');
   const more = $('#more');
   let max = q ? SEARCH_SIZE : PAGE;
@@ -274,9 +282,9 @@ function feedPage(topic, params) {
     stop = store.watchFeed({ feed: topic || type, max }, (posts, hasMore) => {
       // With both a topic and a type chosen, the type is filtered here.
       const shown = posts.filter((p) => (!type || p.type === type)
-        && (!q || `${p.title} ${p.body} ${p.name} ${topicOf(p.topic).name}`.toLowerCase().includes(q)));
-      paint(list, shown.map(card).join('') || `<li class="empty">${q ? 'No posts match. Try another word, or ask it as a question.'
-        : hasMore ? 'None in the newest posts. Older posts may have some.' : 'Nothing here yet. Be the first to post.'}</li>`);
+        && (!q || `${p.title} ${p.body} ${p.name} ${topicOf(p.topic).name} ${tr(topicOf(p.topic).name)}`.toLowerCase().includes(q)));
+      paint(list, shown.map(card).join('') || `<li class="empty">${q ? tr('No posts match. Try another word, or ask it as a question.')
+        : hasMore ? tr('None in the newest posts. Older posts may have some.') : tr('Nothing here yet. Be the first to post.')}</li>`);
       if (first && !calm) {
         first = false;
         list.classList.add('enter');
@@ -291,12 +299,12 @@ function feedPage(topic, params) {
 }
 
 function postPage(id) {
-  main.innerHTML = `<article id="post"><p class="quiet">Loading…</p></article>
-    <section id="comments" aria-label="Replies"></section>
+  main.innerHTML = `<article id="post"><p class="quiet">${tr('Loading…')}</p></article>
+    <section id="comments" aria-label="${tr('Replies')}"></section>
     <form data-form="comment" class="reply" hidden>
-      <label><span id="reply-label">Your reply</span><textarea name="body" rows="4" required maxlength="3000"></textarea>
-        <small>Put code between three backticks: \`\`\`code\`\`\`</small></label>
-      <p class="error" role="alert"></p><button type="submit" class="btn primary">Send</button>
+      <label><span id="reply-label">${tr('Your reply')}</span><textarea name="body" rows="4" required maxlength="3000"></textarea>
+        <small>${tr('Put code between three backticks:')} \`\`\`code\`\`\`</small></label>
+      <p class="error" role="alert"></p><button type="submit" class="btn primary">${tr('Send')}</button>
     </form>`;
   const box = $('#post');
   const list = $('#comments');
@@ -308,15 +316,15 @@ function postPage(id) {
     if (!post || !comments) return;
     const canMark = isMine(post) && post.type === 'question' && !me.isBanned;
     const sorted = [...comments].sort((a, b) => (b.id === post.answerId) - (a.id === post.answerId));
-    paint(list, `<h2>${comments.length ? replies({ ...post, commentCount: comments.length }) : 'No replies yet'}</h2>` + sorted.map((c) => `
+    paint(list, `<h2>${comments.length ? replies({ ...post, commentCount: comments.length }) : tr('No replies yet')}</h2>` + sorted.map((c) => `
       <div class="comment${c.id === post.answerId ? ' best' : ''}">
-        ${c.id === post.answerId ? '<p class="solved">Marked as the answer</p>' : ''}
+        ${c.id === post.answerId ? `<p class="solved">${tr('Marked as the answer')}</p>` : ''}
         <p class="meta">${person(c)} <time>${ago(c.createdAt)}</time></p>
         <div class="text">${rich(c.body)}</div>
         <div class="row">
-          ${canMark ? `<button class="link" id="a-${esc(c.id)}" data-act="answer" data-cid="${esc(c.id)}">${c.id === post.answerId ? 'Remove answer mark' : 'Mark as the answer'}</button>` : ''}
-          ${isMine(c) || me?.isAdmin ? `<button class="link" data-act="delete-comment" data-cid="${esc(c.id)}">Delete</button>` : ''}
-          ${isMine(c) ? '' : `<button class="link" data-act="report" data-cid="${esc(c.id)}">Report</button>`}
+          ${canMark ? `<button class="link" id="a-${esc(c.id)}" data-act="answer" data-cid="${esc(c.id)}">${c.id === post.answerId ? tr('Remove answer mark') : tr('Mark as the answer')}</button>` : ''}
+          ${isMine(c) || me?.isAdmin ? `<button class="link" data-act="delete-comment" data-cid="${esc(c.id)}">${tr('Delete')}</button>` : ''}
+          ${isMine(c) ? '' : `<button class="link" data-act="report" data-cid="${esc(c.id)}">${tr('Report')}</button>`}
         </div>
       </div>`).join(''));
   };
@@ -326,25 +334,25 @@ function postPage(id) {
     const vid = youtubeId(p.link);
     box.style.setProperty('--c', topicOf(p.topic).color);
     if (!$('#post-body')) {
-      box.innerHTML = `<p class="kind">${typeOf(p.type).name}</p><h1>${esc(p.title)}</h1>${meta(p)}
+      box.innerHTML = `<p class="kind">${tr(typeOf(p.type).name)}</p><h1>${esc(p.title)}</h1>${meta(p)}
         <div class="text" id="post-body">${rich(p.body)}</div><div id="post-link"></div><div class="row" id="post-actions"></div>`;
       document.title = `${p.title} · Tech Cookie Circle`;
     }
     if (url && video !== url) {
       video = url;
-      $('#post-link').innerHTML = (vid ? `<iframe src="https://www.youtube-nocookie.com/embed/${vid}" title="Video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen"></iframe>` : '')
-        + `<p><a class="out" href="${esc(url)}" target="_blank" rel="noopener nofollow ugc">Open ${esc(new URL(url).hostname)}</a></p>`;
+      $('#post-link').innerHTML = (vid ? `<iframe src="https://www.youtube-nocookie.com/embed/${vid}" title="${tr('Video')}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen"></iframe>` : '')
+        + `<p><a class="out" href="${esc(url)}" target="_blank" rel="noopener nofollow ugc">${tr('Open {site}', { site: esc(new URL(url).hostname) })}</a></p>`;
     }
-    paint($('#post-actions'), `${helpfulButton(p)}<button class="link" data-act="share">Copy link</button>
-      ${isMine(p) || me?.isAdmin ? '<button class="link" data-act="delete-post">Delete</button>' : ''}
-      ${isMine(p) ? '' : '<button class="link" data-act="report">Report</button>'}`);
-    $('#reply-label').textContent = p.type === 'question' ? 'Your answer' : 'Your reply';
+    paint($('#post-actions'), `${helpfulButton(p)}<button class="link" data-act="share">${tr('Copy link')}</button>
+      ${isMine(p) || me?.isAdmin ? `<button class="link" data-act="delete-post">${tr('Delete')}</button>` : ''}
+      ${isMine(p) ? '' : `<button class="link" data-act="report">${tr('Report')}</button>`}`);
+    $('#reply-label').textContent = p.type === 'question' ? tr('Your answer') : tr('Your reply');
     form.hidden = false;
   };
   stops.push(store.watchPost(id, (p) => {
     post = p;
     if (!p) {
-      box.innerHTML = '<p class="empty">This post does not exist or was deleted. <a href="#/">Back to all posts</a></p>';
+      box.innerHTML = `<p class="empty">${tr('This post does not exist or was deleted.')} <a href="#/">${tr('Back to all posts')}</a></p>`;
       list.innerHTML = '';
       form.hidden = true;
       return;
@@ -362,27 +370,27 @@ async function userPage(uid) {
   const turn = viewNumber;
   const [profile, posts] = await Promise.all([mine ? me : store.getProfile(uid), store.userPosts(uid)]);
   if (turn !== viewNumber) return;
-  if (!profile) { main.innerHTML = '<p class="empty">This person was not found.</p>'; return; }
+  if (!profile) { main.innerHTML = `<p class="empty">${tr('This person was not found.')}</p>`; return; }
   const helped = posts.reduce((n, p) => n + p.helpful.length, 0);
-  main.innerHTML = `<h1>${esc(profile.name)}${teachers.has(uid) ? ' <span class="teacher">Teacher</span>' : ''}</h1>
+  main.innerHTML = `<h1>${esc(profile.name)}${teachers.has(uid) ? ` <span class="teacher">${tr('Teacher')}</span>` : ''}</h1>
     ${profile.bio ? `<p class="bio">${esc(profile.bio)}</p>` : ''}
-    <p class="quiet">${posts.length} ${posts.length === 1 ? 'post' : 'posts'}, marked helpful ${helped} ${helped === 1 ? 'time' : 'times'}</p>
-    ${mine ? '<div class="row"><button class="btn" data-act="edit-profile">Edit profile</button><button class="btn" data-act="signout">Sign out</button></div>' : ''}
-    ${me?.isAdmin && !mine ? `<div class="row"><button class="btn" data-act="ban" data-uid="${esc(uid)}" data-name="${esc(profile.name)}">Ban this person</button></div>` : ''}
-    ${mine && me.isAdmin ? '<p><a href="#/reports">Review reports</a></p>' : ''}
-    <ul class="feed">${posts.map(card).join('') || '<li class="empty">No posts yet.</li>'}</ul>`;
+    <p class="quiet">${tr('Posts: {n}', { n: posts.length })} · ${tr('Helpful marks: {n}', { n: helped })}</p>
+    ${mine ? `<div class="row"><button class="btn" data-act="edit-profile">${tr('Edit profile')}</button><button class="btn" data-act="signout">${tr('Sign out')}</button></div>` : ''}
+    ${me?.isAdmin && !mine ? `<div class="row"><button class="btn" data-act="ban" data-uid="${esc(uid)}" data-name="${esc(profile.name)}">${tr('Ban this person')}</button></div>` : ''}
+    ${mine && me.isAdmin ? `<p><a href="#/reports">${tr('Review reports')}</a></p>` : ''}
+    <ul class="feed">${posts.map(card).join('') || `<li class="empty">${tr('No posts yet.')}</li>`}</ul>`;
 }
 
 async function reportsPage() {
-  if (!me?.isAdmin) { main.innerHTML = '<p class="empty">Only moderators can see this page.</p>'; return; }
+  if (!me?.isAdmin) { main.innerHTML = `<p class="empty">${tr('Only moderators can see this page.')}</p>`; return; }
   const turn = viewNumber;
   const [reports, bans] = await Promise.all([store.listReports(), store.listBans()]);
   if (turn !== viewNumber) return;
-  main.innerHTML = `<h1>Reports</h1><ul class="feed">${reports.map((r) => `<li class="card">
-      <p class="kind">${esc(r.reason)}</p>
-      ${r.target ? `<p class="excerpt">${esc((r.target.title ? r.target.title + '. ' : '') + plain(r.target.body)).slice(0, 400)}</p><p class="meta">By ${person(r.target)}</p>` : '<p class="excerpt">Already deleted.</p>'}
-      <div class="row">${r.target ? `<a class="btn" href="#/post/${esc(r.postId)}">Open post</a>` : ''}<button class="btn" data-act="close-report" data-id="${esc(r.id)}">Close report</button></div></li>`).join('') || '<li class="empty">No reports to review.</li>'}</ul>
-    <h2>Banned people</h2><ul class="plain">${bans.map((b) => `<li>${esc(b.name)} <button class="link" data-act="unban" data-uid="${esc(b.uid)}">Unban</button></li>`).join('') || '<li class="quiet">Nobody is banned.</li>'}</ul>`;
+  main.innerHTML = `<h1>${tr('Reports')}</h1><ul class="feed">${reports.map((r) => `<li class="card">
+      <p class="kind">${esc(tr(r.reason))}</p>
+      ${r.target ? `<p class="excerpt">${esc((r.target.title ? r.target.title + '. ' : '') + plain(r.target.body)).slice(0, 400)}</p><p class="meta">${tr('Written by')} ${person(r.target)}</p>` : `<p class="excerpt">${tr('Already deleted.')}</p>`}
+      <div class="row">${r.target ? `<a class="btn" href="#/post/${esc(r.postId)}">${tr('Open post')}</a>` : ''}<button class="btn" data-act="close-report" data-id="${esc(r.id)}">${tr('Close report')}</button></div></li>`).join('') || `<li class="empty">${tr('No reports to review.')}</li>`}</ul>
+    <h2>${tr('Banned people')}</h2><ul class="plain">${bans.map((b) => `<li>${esc(b.name)} <button class="link" data-act="unban" data-uid="${esc(b.uid)}">${tr('Unban')}</button></li>`).join('') || `<li class="quiet">${tr('Nobody is banned.')}</li>`}</ul>`;
 }
 
 let current = null;
@@ -400,10 +408,10 @@ function render() {
   if (page === 'post' && /^[\w-]+$/.test(id)) postPage(id);
   else if (page === 'topic' && TOPICS.some((t) => t.id === id)) feedPage(id, params);
   else if (page === 'user' || page === 'me' || page === 'reports') {
-    main.innerHTML = '<p class="quiet">Loading…</p>';
+    main.innerHTML = `<p class="quiet">${tr('Loading…')}</p>`;
     if (page !== 'user' && !userReady) return;
     if (page === 'me' && !me?.name) {
-      main.innerHTML = '<h1>Your profile</h1><p>Join to ask questions, share resources and track your progress.</p><button class="btn primary" data-act="join">Join</button>';
+      main.innerHTML = `<h1>${tr('Your profile')}</h1><p>${tr('Join to ask questions, share resources and track your progress.')}</p><button class="btn primary" data-act="join">${tr('Join')}</button>`;
       return;
     }
     (page === 'reports' ? reportsPage() : userPage(page === 'me' ? me.uid : id)).catch(failed(main));
@@ -425,18 +433,18 @@ window.addEventListener('hashchange', () => {
 
 function composeDialog() {
   const { page, id } = route();
-  openDialog('New post', `<form data-form="post">
-    <fieldset class="types"><legend>What kind of post?</legend>${TYPES.map((t, i) => `<label><input type="radio" name="type" value="${t.id}"${i ? '' : ' checked'}><span><b>${t.name}</b>${t.hint}</span></label>`).join('')}</fieldset>
-    <label>Topic<select name="topic" required><option value="">Choose a topic</option>${options(TOPICS, page === 'topic' ? id : '')}</select></label>
-    <label>Title<input name="title" required minlength="5" maxlength="140"></label>
-    <label>Details<textarea name="body" rows="6" maxlength="5000"></textarea><small>Put code between three backticks: \`\`\`code\`\`\`</small></label>
-    <label>Link (optional)<input type="url" name="link" maxlength="500" placeholder="https://"></label>
-    <p class="error" role="alert"></p><button type="submit" class="btn primary wide">Post</button></form>`);
+  openDialog(tr('New post'), `<form data-form="post">
+    <fieldset class="types"><legend>${tr('What kind of post?')}</legend>${TYPES.map((t, i) => `<label><input type="radio" name="type" value="${t.id}"${i ? '' : ' checked'}><span><b>${tr(t.name)}</b>${tr(t.hint)}</span></label>`).join('')}</fieldset>
+    <label>${tr('Topic')}<select name="topic" required><option value="">${tr('Choose a topic')}</option>${options(TOPICS, page === 'topic' ? id : '')}</select></label>
+    <label>${tr('Title')}<input name="title" required minlength="5" maxlength="140"></label>
+    <label>${tr('Details')}<textarea name="body" rows="6" maxlength="5000"></textarea><small>${tr('Put code between three backticks:')} \`\`\`code\`\`\`</small></label>
+    <label>${tr('Link (optional)')}<input type="url" name="link" maxlength="500" placeholder="https://"></label>
+    <p class="error" role="alert"></p><button type="submit" class="btn primary wide">${tr('Post')}</button></form>`);
 }
 
 function confirmDialog(title, text, button, work) {
   openDialog(title, `<form data-form="confirm"><p>${esc(text)}</p><p class="error" role="alert"></p>
-    <div class="row"><button type="submit" class="btn danger">${esc(button)}</button><button type="button" class="btn" data-act="close">Cancel</button></div></form>`);
+    <div class="row"><button type="submit" class="btn danger">${esc(button)}</button><button type="button" class="btn" data-act="close">${tr('Cancel')}</button></div></form>`);
   confirmWork = work;
 }
 let confirmWork = null;
@@ -454,7 +462,7 @@ const ACTIONS = {
     if (!field.reportValidity()) return;
     try {
       await store.resetPassword(field.value.trim());
-      $('.error', dialog).textContent = 'If that email has an account, a reset link is on its way.';
+      $('.error', dialog).textContent = tr('If that email has an account, a reset link is on its way.');
     } catch (e) { $('.error', dialog).textContent = explain(e); }
   },
   signout: () => store.signOut().then(closeDialog),
@@ -466,23 +474,23 @@ const ACTIONS = {
   }),
   answer: (b) => store.setAnswer(current.id, current.post().answerId === b.dataset.cid ? '' : b.dataset.cid).catch(showError),
   async share() {
-    try { await navigator.clipboard.writeText(location.href); toast('Link copied'); } catch { toast('Copy the address from your browser bar.'); }
+    try { await navigator.clipboard.writeText(location.href); toast(tr('Link copied')); } catch { toast(tr('Copy the address from your browser bar.')); }
   },
   'delete-post': () => {
     const { id } = current;
-    confirmDialog('Delete this post?', 'The post and its replies will disappear for everyone.', 'Delete post', async () => { await store.deletePost(id); location.hash = '#/'; });
+    confirmDialog(tr('Delete this post?'), tr('The post and its replies will disappear for everyone.'), tr('Delete post'), async () => { await store.deletePost(id); location.hash = '#/'; });
   },
   'delete-comment': (b) => {
     const post = current.post();
-    confirmDialog('Delete this reply?', 'It will disappear for everyone.', 'Delete reply', () => store.deleteComment(post, b.dataset.cid));
+    confirmDialog(tr('Delete this reply?'), tr('It will disappear for everyone.'), tr('Delete reply'), () => store.deleteComment(post, b.dataset.cid));
   },
-  report: (b) => needMember(() => openDialog('Report to a moderator', `<form data-form="report" data-post="${esc(current.id)}" data-cid="${esc(b.dataset.cid)}">
-    <label>What is wrong?<select name="reason">${REPORT_REASONS.map((r) => `<option>${esc(r)}</option>`).join('')}</select></label>
-    <p class="error" role="alert"></p><button type="submit" class="btn primary wide">Send report</button></form>`)),
+  report: (b) => needMember(() => openDialog(tr('Report to a moderator'), `<form data-form="report" data-post="${esc(current.id)}" data-cid="${esc(b.dataset.cid)}">
+    <label>${tr('What is wrong?')}<select name="reason">${REPORT_REASONS.map((r) => `<option value="${esc(r)}">${esc(tr(r))}</option>`).join('')}</select></label>
+    <p class="error" role="alert"></p><button type="submit" class="btn primary wide">${tr('Send report')}</button></form>`)),
   'close-report': (b) => store.closeReport(b.dataset.id).then(render, showError),
-  ban: (b) => confirmDialog(`Ban ${b.dataset.name}?`, 'They will be able to read but not post, reply or mark things helpful. You can undo this on the Reports page.', 'Ban', async () => {
+  ban: (b) => confirmDialog(tr('Ban {name}?', { name: b.dataset.name }), tr('They will be able to read but not post, reply or mark things helpful. You can undo this on the Reports page.'), tr('Ban'), async () => {
     await store.setBan(b.dataset.uid, b.dataset.name, true);
-    toast('Banned');
+    toast(tr('Banned'));
   }),
   unban: (b) => store.setBan(b.dataset.uid, '', false).then(render, showError),
 };
@@ -495,7 +503,7 @@ const FORMS = {
   auth: (form, f) => (form.dataset.mode === 'up' ? store.signUp : store.signIn)(f.email.trim(), f.password),
   async profile(form, f) {
     const name = f.name.trim().replace(/\s+/g, ' ');
-    if (name.length < 2) throw friendly('Use a name with at least 2 characters.');
+    if (name.length < 2) throw friendly(tr('Use a name with at least 2 characters.'));
     await store.saveProfile({ name, bio: f.bio.trim() });
     // On a slow connection the person may already have moved on to another dialog.
     if (dialog.contains(form)) closeDialog();
@@ -504,8 +512,8 @@ const FORMS = {
   async post(form, f) {
     const link = f.link.trim();
     const title = f.title.trim();
-    if (title.length < 5) throw friendly('Write a title with at least 5 characters.');
-    if (link && !safeUrl(link)) throw friendly('The link must start with http:// or https://');
+    if (title.length < 5) throw friendly(tr('Write a title with at least 5 characters.'));
+    if (link && !safeUrl(link)) throw friendly(tr('The link must start with http:// or https://'));
     const id = await store.createPost({ type: f.type, topic: f.topic, title, body: f.body.trim(), link: safeUrl(link) });
     closeDialog();
     location.hash = `#/post/${id}`;
@@ -513,7 +521,7 @@ const FORMS = {
   async report(form, f) {
     await store.report({ postId: form.dataset.post, commentId: form.dataset.cid, reason: f.reason });
     closeDialog();
-    toast('Thank you. A moderator will look at it.');
+    toast(tr('Thank you. A moderator will look at it.'));
   },
   async confirm() { await confirmWork(); closeDialog(); },
 };
@@ -552,6 +560,7 @@ store.onUser((u) => {
     go();
   }
 }, showError);
+applyLanguage();
 render();
 store.teacherIds().then((ids) => { teachers = new Set(ids); if (ids.length) { if (redraw) redraw(); else render(); } }, console.error);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
