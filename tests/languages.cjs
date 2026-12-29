@@ -20,7 +20,7 @@ const FINE = /^(Tech|Cookie|Circle|Google|English|Tinglish|Firebase|README|code|
         while (walk.nextNode()) {
           const el = walk.currentNode.parentElement;
           // Skip what people wrote themselves.
-          if (!el.checkVisibility() || el.closest('.card h2, .excerpt, #post h1, .text, script, style, noscript, option[lang]')) continue;
+          if (!el.checkVisibility() || el.closest('.card h2, .excerpt, .note b, #post h1, .text, script, style, noscript, option[lang]')) continue;
           words.push(...(walk.currentNode.data.match(/[A-Za-z]{3,}/g) || []));
         }
         const cut = [...document.querySelectorAll('button, .btn, .filters a, .tabbar a, h1, h2')].filter((e) => e.checkVisibility() && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent);
@@ -31,7 +31,7 @@ const FINE = /^(Tech|Cookie|Circle|Google|English|Tinglish|Firebase|README|code|
       assert(r.search > 150, `${lang} ${size} ${where}: search box is only ${r.search}px`);
       assert.deepEqual(r.cut, [], `${lang} ${size} ${where}: cut off`);
       if (lang === 'te' || lang === 'hi') assert.deepEqual(r.words.filter((w) => !FINE.test(w)), [], `${lang} ${where}: English left`);
-      if (['home', 'compose', 'post'].includes(where)) await p.screenshot({ path: `${out}/lang-${lang}-${size}-${where}.png` });
+      if (['home', 'compose', 'post', 'inbox'].includes(where)) await p.screenshot({ path: `${out}/lang-${lang}-${size}-${where}.png` });
     };
     const go = async (hash, wait) => { await p.evaluate((h) => { location.hash = h; }, hash); await p.waitForSelector(wait); };
     await p.goto(base);
@@ -58,6 +58,8 @@ const FINE = /^(Tech|Cookie|Circle|Google|English|Tinglish|Firebase|README|code|
     await p.click('.close');
     await go('#/topic/careers', '.empty');
     await check('empty topic');
+    await go('#/inbox', '.note.new');
+    await check('inbox');
     await go('#/post/s1', '.comment.best');
     await check('post');
     // Changing language keeps a half-written reply.

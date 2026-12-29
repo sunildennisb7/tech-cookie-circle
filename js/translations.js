@@ -114,6 +114,20 @@ export default {
   'No posts yet.': ['Inka posts levu.', 'ఇంకా పోస్ట్‌లు లేవు.', 'अभी कोई पोस्ट नहीं।'],
   'Join to ask questions, share resources and track your progress.': ['Questions adagadaniki, resources share cheyadaniki, mee progress track cheyadaniki join avvandi.', 'ప్రశ్నలు అడగడానికి, వనరులు పంచుకోవడానికి, మీ పురోగతిని గమనించడానికి చేరండి.', 'सवाल पूछने, संसाधन साझा करने और अपनी प्रगति देखने के लिए जुड़ें।'],
 
+  // Notifications
+  'Notifications': ['Notifications', 'నోటిఫికేషన్లు', 'सूचनाएँ'],
+  'Notifications: {n}': ['Notifications: {n}', 'నోటిఫికేషన్లు: {n}', 'सूचनाएँ: {n}'],
+  '{name} replied to your post': ['{name} mee post ki reply chesaru', '{name} మీ పోస్ట్‌కు రిప్లై చేశారు', '{name} ने आपकी पोस्ट पर जवाब दिया'],
+  '{name} replied in a conversation you joined': ['Meeru unna conversation lo {name} reply chesaru', 'మీరు పాల్గొన్న సంభాషణలో {name} రిప్లై చేశారు', 'जिस बातचीत में आप शामिल हैं, उसमें {name} ने जवाब दिया'],
+  '{name} marked your answer as the best': ['{name} mee answer ni best ga mark chesaru', '{name} మీ సమాధానాన్ని ఉత్తమమైనదిగా గుర్తించారు', '{name} ने आपके जवाब को सबसे अच्छा चुना'],
+  'No notifications yet. When someone replies to you, it shows up here.': ['Inka notifications levu. Evaraina meeku reply cheste ikkada kanipistundi.', 'ఇంకా నోటిఫికేషన్లు లేవు. ఎవరైనా మీకు రిప్లై చేస్తే ఇక్కడ కనిపిస్తుంది.', 'अभी कोई सूचना नहीं। जब कोई आपको जवाब देगा, यहाँ दिखेगा।'],
+  'Mark all as read': ['Anni chadivinattu mark cheyandi', 'అన్నీ చదివినట్లు గుర్తించండి', 'सभी को पढ़ा हुआ चुनें'],
+  'Turn on alerts': ['Alerts on cheyandi', 'అలర్ట్‌లు ఆన్ చేయండి', 'अलर्ट चालू करें'],
+  'Get an alert on this device when the app is open in the background.': ['App background lo open ga unnappudu ee device lo alert pondandi.', 'యాప్ బ్యాక్‌గ్రౌండ్‌లో తెరిచి ఉన్నప్పుడు ఈ పరికరంలో అలర్ట్ పొందండి.', 'ऐप बैकग्राउंड में खुला हो तब इस डिवाइस पर अलर्ट पाएँ।'],
+  'Alerts are on for this device.': ['Ee device lo alerts on lo unnayi.', 'ఈ పరికరంలో అలర్ట్‌లు ఆన్‌లో ఉన్నాయి.', 'इस डिवाइस पर अलर्ट चालू हैं।'],
+  'Alerts are blocked in your browser settings.': ['Mee browser settings lo alerts block ayyayi.', 'మీ బ్రౌజర్ సెట్టింగ్‌లలో అలర్ట్‌లు బ్లాక్ అయ్యాయి.', 'आपके ब्राउज़र की सेटिंग में अलर्ट ब्लॉक हैं।'],
+  'Notifications are not turned on yet. The owner needs to publish the newest rules in Firebase (README, step 2).': ['Notifications inka on cheyaledu. Owner Firebase lo kotta rules publish cheyali (README, step 2).', 'నోటిఫికేషన్లు ఇంకా ఆన్ చేయలేదు. యజమాని Firebase లో కొత్త నియమాలను ప్రచురించాలి (README, step 2).', 'सूचनाएँ अभी चालू नहीं हैं। मालिक को Firebase में नए नियम पब्लिश करने होंगे (README, step 2)।'],
+
   // Signing in
   'Close': ['Close cheyandi', 'మూసివేయండి', 'बंद करें'],
   'Cancel': ['Cancel cheyandi', 'రద్దు చేయండి', 'रद्द करें'],

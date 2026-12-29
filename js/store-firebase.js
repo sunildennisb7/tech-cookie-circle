@@ -20,6 +20,14 @@ export function createStore(config, { emulator = false } = {}) {
   const commentRef = (id, cid) => fb.doc(db, 'posts', id, 'comments', cid);
   let me = null;
 
+  // Best effort: a reply must still go through if its notification cannot be sent.
+  const notify = (uid, item) => {
+    const id = item.kind === 'answer' ? `answer-${item.commentId}` : item.commentId;
+    return fb.setDoc(fb.doc(db, 'users', uid, 'inbox', id), {
+      proof: '', ...item, fromUid: me.uid, fromName: me.name, createdAt: fb.serverTimestamp(), seen: false,
+    }).catch((e) => console.info('Notification not sent:', e.code));
+  };
+
   return {
     demo: false,
 
@@ -91,13 +99,26 @@ export function createStore(config, { emulator = false } = {}) {
     },
     deletePost: (id) => fb.deleteDoc(postRef(id)),
     setHelpful: (id, on) => fb.updateDoc(postRef(id), { helpful: on ? fb.arrayUnion(me.uid) : fb.arrayRemove(me.uid) }),
-    setAnswer: (id, cid) => fb.updateDoc(postRef(id), { answerId: cid }),
-    async addComment(id, body) {
+    // `answer` is the chosen comment, or null to remove the mark.
+    async setAnswer(post, answer) {
+      await fb.updateDoc(postRef(post.id), { answerId: answer?.id || '' });
+      if (answer && answer.uid !== me.uid) notify(answer.uid, { kind: 'answer', postId: post.id, commentId: answer.id, title: post.title });
+    },
+    async addComment(post, comments, body) {
+      const { id } = post;
       const ref = fb.doc(fb.collection(db, 'posts', id, 'comments'));
       const b = fb.writeBatch(db);
       b.set(ref, { uid: me.uid, name: me.name, body, createdAt: fb.serverTimestamp() });
       b.update(postRef(id), { commentCount: fb.increment(1), lastComment: ref.id });
       await b.commit();
+      const item = { postId: id, commentId: ref.id, title: post.title };
+      if (post.uid !== me.uid) notify(post.uid, { kind: 'reply', ...item });
+      // Also tell the latest 10 other people in the conversation.
+      const others = new Map();
+      for (const c of [...comments].reverse()) {
+        if (c.uid !== me.uid && c.uid !== post.uid && !others.has(c.uid) && others.size < 10) others.set(c.uid, c.id);
+      }
+      others.forEach((proof, uid) => notify(uid, { kind: 'thread', proof, ...item }));
     },
     async deleteComment(post, cid) {
       const b = fb.writeBatch(db);
@@ -105,6 +126,15 @@ export function createStore(config, { emulator = false } = {}) {
       const change = { commentCount: fb.increment(-1), lastComment: cid };
       if (post.answerId === cid) change.answerId = '';
       b.update(postRef(post.id), change);
+      await b.commit();
+    },
+
+    watchInbox: (cb, onError) => fb.onSnapshot(
+      fb.query(fb.collection(db, 'users', me.uid, 'inbox'), fb.orderBy('createdAt', 'desc'), fb.limit(30)),
+      (s) => cb(s.docs.map(read)), onError),
+    async markSeen(ids) {
+      const b = fb.writeBatch(db);
+      ids.forEach((id) => b.update(fb.doc(db, 'users', me.uid, 'inbox', id), { seen: true }));
       await b.commit();
     },
 

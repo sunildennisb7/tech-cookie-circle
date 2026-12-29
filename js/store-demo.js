@@ -34,6 +34,7 @@ export function createStore() {
   let data;
   try { data = JSON.parse(localStorage.getItem(KEY)); } catch { data = null; }
   if (!data) data = seed();
+  data.inbox ||= [{ id: 'n1', kind: 'thread', postId: 's1', commentId: 'c2', title: 'Permission denied when I run my script in Kali', fromUid: 'sample-Ravi', fromName: 'Ravi (sample)', createdAt: Date.now() - HOUR, seen: false }];
   const watchers = new Set();
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* private window: keep in memory */ }
@@ -78,9 +79,9 @@ export function createStore() {
       if (on) p.helpful.push(data.me.uid);
       save();
     },
-    async setAnswer(id, cid) { find(id).answerId = cid; save(); },
-    async addComment(id, body) {
-      find(id).comments.push({ id: newId(), uid: data.me.uid, name: data.me.name, body, createdAt: Date.now() });
+    async setAnswer(post, answer) { find(post.id).answerId = answer?.id || ''; save(); },
+    async addComment(post, comments, body) {
+      find(post.id).comments.push({ id: newId(), uid: data.me.uid, name: data.me.name, body, createdAt: Date.now() });
       save();
     },
     async deleteComment(post, cid) {
@@ -89,6 +90,8 @@ export function createStore() {
       if (p.answerId === cid) p.answerId = '';
       save();
     },
+    watchInbox: (cb) => watch(() => cb(data.inbox.map((n) => ({ ...n })))),
+    async markSeen(ids) { data.inbox.forEach((n) => { if (ids.includes(n.id)) n.seen = true; }); save(); },
     async report({ postId, commentId = '', reason }) {
       data.reports.unshift({ id: newId(), uid: data.me.uid, postId, commentId, reason, createdAt: Date.now() });
       save();

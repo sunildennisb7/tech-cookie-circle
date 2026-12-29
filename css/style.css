@@ -52,6 +52,15 @@ button { cursor: pointer; }
 .language select { width: auto; margin: 0; min-height: 42px; padding: 8px 10px 8px 36px; border-color: var(--line); background: var(--panel); cursor: pointer; }
 .language option { background: var(--panel); }
 
+.bell { position: relative; display: grid; place-items: center; width: 42px; height: 42px; color: var(--ink); border-radius: 4px; }
+.bell:hover { color: var(--cyan); }
+.bell b { position: absolute; top: 1px; right: -1px; min-width: 20px; padding: 0 5px; border-radius: 10px; background: #e5342d; color: #fff; font: 700 .76rem/20px var(--title); text-align: center; }
+.note { display: grid; gap: 2px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); color: var(--soft); text-decoration: none; overflow-wrap: anywhere; }
+.note:hover { border-color: var(--cyan); }
+.note b { color: var(--ink); font: 600 1.06rem/1.4 var(--title); } .note time { font-size: .9rem; }
+.note.new { background: var(--raised); border-color: var(--amber); color: var(--ink); }
+.alerts { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin: 14px 0; padding: 12px 16px; border: 1px dashed var(--edge); border-radius: 4px; } .alerts p { margin: 0; flex: 1 1 240px; }
+
 /* Hero */
 .hero { position: relative; max-width: 1200px; margin: 0 auto; padding: 0 20px; min-height: 470px; display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; }
 .hero h1 { font-size: clamp(2.1rem, 5.2vw, 3.9rem); line-height: 1.04; font-weight: 800; overflow-wrap: anywhere; }
@@ -161,6 +170,7 @@ dialog::backdrop { background: #03060dcc; backdrop-filter: blur(5px); }
 @media (prefers-reduced-motion: no-preference) {
   .enter .card { animation: land .7s var(--out) backwards; transform-origin: 50% 100%; }
   .enter .card:nth-child(2) { animation-delay: .07s; } .enter .card:nth-child(3) { animation-delay: .14s; } .enter .card:nth-child(4) { animation-delay: .21s; } .enter .card:nth-child(n+5) { animation-delay: .28s; }
+  .bell:has(b) svg { animation: ring 1s .3s; }
   dialog[open] { animation: flip .45s var(--out); } dialog[open]::backdrop { animation: fade .3s; }
   .hero-text h1 { animation: rise .8s var(--out) backwards; } .hero-text p { animation: rise .8s .1s var(--out) backwards; } .hero-text .row { animation: rise .8s .2s var(--out) backwards; }
 }
@@ -168,6 +178,7 @@ dialog::backdrop { background: #03060dcc; backdrop-filter: blur(5px); }
 @keyframes land { from { opacity: 0; transform: perspective(900px) rotateX(-38deg) translateY(50px); } }
 @keyframes flip { from { opacity: 0; transform: perspective(1000px) rotateX(24deg) translateY(36px) scale(.95); } }
 @keyframes rise { from { opacity: 0; transform: translateY(22px); } }
+@keyframes ring { 20%, 60% { transform: rotate(16deg); } 40%, 80% { transform: rotate(-16deg); } }
 @keyframes fade { from { opacity: 0; } }
 
 @media (max-width: 1040px) { .layout { grid-template-columns: 176px minmax(0, 1fr); } .side { grid-column: 2; position: static; } }

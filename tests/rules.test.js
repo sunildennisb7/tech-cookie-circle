@@ -94,6 +94,34 @@ test('moderator powers stay with moderators', async () => {
   await no(getDocs(collection(db('ann'), 'reports')));
   await ok(getDocs(collection(db('boss'), 'reports')));
 });
+test('notifications', async () => {
+  const send = (from, name, to, over = {}, id) => {
+    const n = { kind: 'reply', postId: 'p', commentId: 'c1', proof: '', title: 'How do loops work', fromUid: from, fromName: name, createdAt: serverTimestamp(), seen: false, ...over };
+    return setDoc(doc(db(from), 'users', to, 'inbox', id || n.commentId), n);
+  };
+  await comment(db('bob'), 'bob', 'Bob', 'c1');
+  await no(send('boss', 'Boss', 'ann')); // did not write that reply
+  await no(send('bob', 'Bob', 'boss')); // not the post's owner
+  await no(send('bob', 'Ann', 'ann'));
+  await no(send('bob', 'Bob', 'ann', { title: 'Buy my course' }));
+  await no(send('bob', 'Bob', 'ann', { commentId: 'nope' }));
+  await no(send('bob', 'Bob', 'ann', { extra: 1 }));
+  await no(send('bob', 'Bob', 'ann', {}, 'other-id'));
+  await ok(send('bob', 'Bob', 'ann'));
+  await no(send('bob', 'Bob', 'ann')); // only once
+  await ok(comment(db('boss'), 'boss', 'Boss', 'c2'));
+  await no(send('boss', 'Boss', 'bob', { kind: 'thread', commentId: 'c2', proof: 'c2' }));
+  await ok(send('boss', 'Boss', 'bob', { kind: 'thread', commentId: 'c2', proof: 'c1' }));
+  const answer = { kind: 'answer', commentId: 'c1' };
+  await no(send('ann', 'Ann', 'bob', answer, 'answer-c1')); // not marked yet
+  await ok(updateDoc(doc(db('ann'), 'posts/p'), { answerId: 'c1' }));
+  await ok(send('ann', 'Ann', 'bob', answer, 'answer-c1'));
+  await no(getDocs(collection(db('bob'), 'users/ann/inbox')));
+  await ok(getDocs(collection(db('ann'), 'users/ann/inbox')));
+  await no(updateDoc(doc(db('ann'), 'users/ann/inbox/c1'), { title: 'x' }));
+  await no(updateDoc(doc(db('bob'), 'users/ann/inbox/c1'), { seen: true }));
+  await ok(updateDoc(doc(db('ann'), 'users/ann/inbox/c1'), { seen: true }));
+});
 test('profiles', async () => {
   await ok(setDoc(doc(db('new'), 'users/new'), { name: 'Newbie', bio: '' }));
   await no(setDoc(doc(db('new'), 'users/ann'), { name: 'Hacked', bio: '' }));

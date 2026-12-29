@@ -24,6 +24,7 @@ let teachers = new Set();
 let stops = [];
 let viewNumber = 0;
 let afterSignIn = null;
+let inbox = { items: [], ready: false, off: false };
 
 const topicOf = (id) => TOPICS.find((t) => t.id === id) || { id, name: id, color: '#777' };
 const typeOf = (id) => TYPES.find((t) => t.id === id) || TYPES[0];
@@ -143,7 +144,7 @@ function frame() {
   $('#topics').innerHTML = item('#/', tr('All topics'), 'var(--ink)', '') + TOPICS.map((t) => item(`#/topic/${t.id}`, tr(t.name), t.color, t.id)).join('');
 
   $('#account').innerHTML = me?.name
-    ? `<button class="btn primary" data-act="compose">${tr('New post')}</button><a class="avatar" href="#/me" aria-label="${tr('Your profile')}">${esc([...me.name][0].toUpperCase())}</a>`
+    ? `<button class="btn primary" data-act="compose">${tr('New post')}</button>${bell()}<a class="avatar" href="#/me" aria-label="${tr('Your profile')}">${esc([...me.name][0].toUpperCase())}</a>`
     : `<button class="btn primary" data-act="join">${me ? tr('Finish joining') : tr('Join')}</button>`;
 
   const tab = (href, name, key) => `<a href="${href}"${page === key ? ' aria-current="page"' : ''}>${name}</a>`;
@@ -159,6 +160,92 @@ function frame() {
   $('#notice').innerHTML = store.demo
     ? `<p class="banner"><strong>${tr('Demo mode.')}</strong> ${tr('Sample posts only. What you write stays in this browser and nobody else can see it.')}</p>`
     : me?.isBanned ? `<p class="banner">${tr('A moderator has paused your account. You can read posts but not write.')}</p>` : '';
+}
+
+/* ---------- notifications ---------- */
+
+const unread = () => inbox.items.filter((n) => !n.seen);
+const bell = () => {
+  const n = unread().length;
+  return `<a class="bell" id="bell" href="#/inbox" aria-label="${n ? tr('Notifications: {n}', { n }) : tr('Notifications')}"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M6 10a6 6 0 0 1 12 0c0 5 2 6 2 7H4c0-1 2-2 2-7zM10 20h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>${n ? `<b>${n > 29 ? '30+' : n}</b>` : ''}</a>`;
+};
+const INBOX_TEXT = {
+  reply: '{name} replied to your post',
+  thread: '{name} replied in a conversation you joined',
+  answer: '{name} marked your answer as the best',
+};
+const inboxText = (n) => tr(INBOX_TEXT[n.kind] || INBOX_TEXT.reply, { name: n.fromName });
+let pageTitle = '';
+function setTitle(text = pageTitle) {
+  pageTitle = text;
+  const n = unread().length;
+  document.title = `${n ? `(${n}) ` : ''}${text ? `${text} · ` : ''}Tech Cookie Circle`;
+}
+const markSeen = (items) => { if (items.length) store.markSeen(items.map((n) => n.id)).catch(console.error); };
+// Reading a post clears its notifications.
+function seePost() {
+  if (current && !document.hidden) markSeen(unread().filter((n) => n.postId === current.id));
+}
+document.addEventListener('visibilitychange', seePost);
+
+async function deviceAlert(n) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  const options = { body: n.title, icon: 'icons/icon-192.png', tag: n.id, data: { url: `${location.pathname}#/post/${n.postId}` } };
+  const worker = await navigator.serviceWorker?.getRegistration();
+  if (worker) { worker.showNotification(inboxText(n), options); return; }
+  const alert = new Notification(inboxText(n), options);
+  alert.onclick = () => { window.focus(); location.hash = `#/post/${n.postId}`; };
+}
+
+let stopInbox = null;
+let inboxOwner = '';
+function followInbox() {
+  const uid = me?.name ? me.uid : '';
+  if (uid === inboxOwner) return;
+  inboxOwner = uid;
+  stopInbox?.();
+  stopInbox = null;
+  inbox = { items: [], ready: false, off: false };
+  const show = () => {
+    if ($('#bell')) $('#bell').outerHTML = bell();
+    setTitle();
+    if (route().page === 'inbox') inboxPage();
+  };
+  if (!uid) { show(); return; }
+  let known = null;
+  stopInbox = store.watchInbox((items) => {
+    const fresh = known ? items.filter((n) => !n.seen && !known.has(n.id)) : [];
+    known = new Set([...(known || []), ...items.map((n) => n.id)]);
+    inbox = { items, ready: true, off: false };
+    for (const n of fresh) {
+      if (document.hidden) deviceAlert(n).catch(console.error);
+      else if (current?.id !== n.postId) toast(inboxText(n));
+    }
+    show();
+    seePost();
+  }, (e) => {
+    // The project is still using security rules from before notifications existed.
+    console.info('Notifications are off:', e.code);
+    inbox = { items: [], ready: true, off: true };
+    show();
+  });
+}
+
+function alertsRow() {
+  if (inbox.off || !('Notification' in window)) return '';
+  if (Notification.permission === 'granted') return `<p class="quiet">${tr('Alerts are on for this device.')}</p>`;
+  if (Notification.permission === 'denied') return `<p class="quiet">${tr('Alerts are blocked in your browser settings.')}</p>`;
+  return `<div class="alerts"><p>${tr('Get an alert on this device when the app is open in the background.')}</p><button class="btn" data-act="alerts">${tr('Turn on alerts')}</button></div>`;
+}
+function inboxPage() {
+  const list = inbox.off ? `<li class="empty">${tr('Notifications are not turned on yet. The owner needs to publish the newest rules in Firebase (README, step 2).')}</li>`
+    : !inbox.ready ? `<li class="quiet">${tr('Loading…')}</li>`
+      : inbox.items.map((n) => `<li><a class="note${n.seen ? '' : ' new'}" href="#/post/${esc(n.postId)}">
+          <span>${esc(inboxText(n))}</span><b>${esc(n.title)}</b><time>${ago(n.createdAt)}</time></a></li>`).join('')
+        || `<li class="empty">${tr('No notifications yet. When someone replies to you, it shows up here.')}</li>`;
+  paint(main, `<h1>${tr('Notifications')}</h1>${alertsRow()}
+    ${unread().length ? `<div class="row"><button class="btn" id="read-all" data-act="read-all">${tr('Mark all as read')}</button></div>` : ''}
+    <ul class="plain">${list}</ul>`);
 }
 
 /* ---------- hero and motion ---------- */
@@ -336,7 +423,7 @@ function postPage(id) {
     if (!$('#post-body')) {
       box.innerHTML = `<p class="kind">${tr(typeOf(p.type).name)}</p><h1>${esc(p.title)}</h1>${meta(p)}
         <div class="text" id="post-body">${rich(p.body)}</div><div id="post-link"></div><div class="row" id="post-actions"></div>`;
-      document.title = `${p.title} · Tech Cookie Circle`;
+      setTitle(p.title);
     }
     if (url && video !== url) {
       video = url;
@@ -362,7 +449,8 @@ function postPage(id) {
   }, failed(box)));
   stops.push(store.watchComments(id, (c) => { comments = c; drawComments(); }, failed(list)));
   redraw = () => { if (post) { drawPost(); drawComments(); } };
-  current = { id, post: () => post, comment: (cid) => comments?.find((c) => c.id === cid) };
+  current = { id, post: () => post, comments: () => comments || [] };
+  seePost();
 }
 
 async function userPage(uid) {
@@ -401,19 +489,20 @@ function render() {
   current = null;
   redraw = null;
   viewNumber += 1;
-  document.title = 'Tech Cookie Circle';
+  setTitle('');
   const { page, id, params } = route();
   $('.search input').value = params.get('q') || '';
   frame();
   if (page === 'post' && /^[\w-]+$/.test(id)) postPage(id);
   else if (page === 'topic' && TOPICS.some((t) => t.id === id)) feedPage(id, params);
-  else if (page === 'user' || page === 'me' || page === 'reports') {
+  else if (page === 'user' || page === 'me' || page === 'reports' || page === 'inbox') {
     main.innerHTML = `<p class="quiet">${tr('Loading…')}</p>`;
     if (page !== 'user' && !userReady) return;
-    if (page === 'me' && !me?.name) {
+    if ((page === 'me' || page === 'inbox') && !me?.name) {
       main.innerHTML = `<h1>${tr('Your profile')}</h1><p>${tr('Join to ask questions, share resources and track your progress.')}</p><button class="btn primary" data-act="join">${tr('Join')}</button>`;
       return;
     }
+    if (page === 'inbox') { inboxPage(); return; }
     (page === 'reports' ? reportsPage() : userPage(page === 'me' ? me.uid : id)).catch(failed(main));
   } else feedPage('', params);
 }
@@ -472,7 +561,9 @@ const ACTIONS = {
     if (!b.dataset.on) sparks(b);
     store.setHelpful(b.dataset.id, !b.dataset.on).catch(showError);
   }),
-  answer: (b) => store.setAnswer(current.id, current.post().answerId === b.dataset.cid ? '' : b.dataset.cid).catch(showError),
+  answer: (b) => store.setAnswer(current.post(), current.post().answerId === b.dataset.cid ? null : current.comments().find((c) => c.id === b.dataset.cid)).catch(showError),
+  'read-all': () => markSeen(unread()),
+  async alerts() { await Notification.requestPermission(); if (route().page === 'inbox') inboxPage(); },
   async share() {
     try { await navigator.clipboard.writeText(location.href); toast(tr('Link copied')); } catch { toast(tr('Copy the address from your browser bar.')); }
   },
@@ -534,8 +625,8 @@ document.addEventListener('submit', (e) => {
     location.hash = q ? `#/?q=${encodeURIComponent(q)}` : '#/';
   } else if (form.dataset.form === 'comment') {
     const body = f.body.trim();
-    const { id } = current;
-    if (body) needMember(() => submit(form, async () => { await store.addComment(id, body); form.reset(); }));
+    const here = current;
+    if (body) needMember(() => submit(form, async () => { await store.addComment(here.post(), here.comments(), body); form.reset(); }));
   } else submit(form, () => FORMS[form.dataset.form](form, f));
 });
 
@@ -546,6 +637,7 @@ store.onUser((u) => {
   const first = !userReady;
   me = u;
   userReady = true;
+  followInbox();
   frame();
   if (`${me?.uid}|${me?.isAdmin}|${me?.name}` !== before || first) {
     // Keep a half-written reply: a post page only repaints its own parts.

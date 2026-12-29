@@ -25,6 +25,36 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(['name', 'bio'])
         && text(request.resource.data.name, 2, 40)
         && text(request.resource.data.bio, 0, 300);
+
+      // Notifications. Only their owner can read them. Someone else can add one only
+      // by pointing to a real reply, or a real "best answer" mark, that they just made.
+      match /inbox/{itemId} {
+        allow read, delete: if signedIn() && me() == uid;
+        allow update: if signedIn() && me() == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seen'])
+          && request.resource.data.seen == true;
+        allow create: if isMember() && uid != me() && validItem(request.resource.data);
+
+        function validItem(n) {
+          let post = get(/databases/$(db)/documents/posts/$(n.postId)).data;
+          let reply = get(/databases/$(db)/documents/posts/$(n.postId)/comments/$(n.commentId)).data;
+          return n.keys().hasOnly(['kind', 'postId', 'commentId', 'proof', 'title', 'fromUid', 'fromName', 'createdAt', 'seen'])
+            && n.fromUid == me() && n.fromName == myName()
+            && n.title == post.title && n.createdAt == request.time && n.seen == false
+            && (
+              // A reply to this person's post
+              (n.kind == 'reply' && itemId == n.commentId && n.proof == ''
+                && reply.uid == me() && post.uid == uid)
+              // A reply in a conversation where this person wrote the comment named in "proof"
+              || (n.kind == 'thread' && itemId == n.commentId
+                && reply.uid == me() && post.uid != uid
+                && get(/databases/$(db)/documents/posts/$(n.postId)/comments/$(n.proof)).data.uid == uid)
+              // The asker marked this person's comment as the answer
+              || (n.kind == 'answer' && itemId == 'answer-' + n.commentId && n.proof == ''
+                && post.uid == me() && post.answerId == n.commentId && reply.uid == uid)
+            );
+        }
+      }
     }
 
     // Add teachers/moderators by hand in the Firebase console. The app cannot.

@@ -23,7 +23,7 @@ Use the free **Spark** plan. It needs no payment card and stops at its daily lim
 2. **Authentication > Sign-in method**: turn on **Google** and **Email/Password**.
 3. **Authentication > Settings > Authorized domains**: add `YOUR-NAME.github.io`.
 4. **Firestore Database**: create a database in **production mode**, in a location near your users (for India, Mumbai).
-5. **Firestore Database > Rules**: replace everything with the contents of `firestore.rules`, then **Publish**. Do not skip this. These rules protect people's data.
+5. **Firestore Database > Rules**: replace everything with the contents of `firestore.rules`, then **Publish**. Do not skip this. These rules protect people's data. Do this again whenever `firestore.rules` changes.
 6. **Project settings > Your apps**: add a **Web app** and copy its `firebaseConfig` values.
 7. Paste them into `js/config.js` in place of `null`, and commit. These values are meant to be public.
 
@@ -47,5 +47,5 @@ No build step. `npm start` serves the app at <http://127.0.0.1:8080>. Add `?demo
 
 - `npm install`, then `npm run test:rules` tests the security rules (needs Java 11 or newer).
 - `npm run test:text` checks that every text has all its translations.
-- `tests/e2e.cjs` and `tests/languages.cjs` drive the pages in a browser.
+- `tests/e2e.cjs`, `tests/languages.cjs` and `tests/notifications.cjs` drive the pages in a browser.
 - `npm run vendor` rebuilds the files in `vendor/` after a Firebase or Three.js update.
