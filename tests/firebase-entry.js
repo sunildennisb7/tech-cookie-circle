@@ -7,5 +7,5 @@ export {
 export {
   getFirestore, connectFirestoreEmulator, collection, doc, getDoc, getDocs, setDoc, deleteDoc,
   onSnapshot, query, where, orderBy, limit, writeBatch, updateDoc, serverTimestamp,
-  FieldPath, increment, arrayUnion, arrayRemove,
+  FieldPath, documentId, increment, arrayUnion, arrayRemove,
 } from 'firebase/firestore';

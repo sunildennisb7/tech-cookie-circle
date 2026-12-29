@@ -111,6 +111,12 @@ export function createStore() {
       cb(all.slice(0, max), all.length > max);
     }),
     async getArticle(id) { return data.blog.find((a) => a.id === id) || null; },
+    async hasGuides() { return data.blog.some((a) => a.id.startsWith('guide-')); },
+    async publishGuide(id, fields) {
+      if (data.blog.some((a) => a.id === id)) return;
+      data.blog.push({ ...fields, helpful: [], id, uid: data.me.uid, name: data.me.name, createdAt: Date.now(), updatedAt: Date.now() });
+      save();
+    },
     async listDrafts() { return data.drafts; },
     async saveDraft(id, fields) {
       const draft = { ...fields, id: id || newId() };

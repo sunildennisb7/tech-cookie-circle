@@ -612,4 +612,7 @@ export default {
   'Quotes make text, and `+` joins text.': ['Quotes text ni chestayi, `+` text ni kaluputundi.', 'కోట్‌లు వచనాన్ని సూచిస్తాయి, `+` వచనాన్ని కలుపుతుంది.', 'कोट से टेक्स्ट बनता है और `+` टेक्स्ट को जोड़ता है।'],
   'Which word handles an error after `try`?': ['`try` tarvata error ni e word handle chestundi?', '`try` తర్వాత లోపాన్ని ఏ పదం నిర్వహిస్తుంది?', '`try` के बाद ग़लती को कौन सा शब्द संभालता है?'],
   'Your program can then continue instead of stopping.': ['Appudu mee program aagakunda continue avutundi.', 'అప్పుడు మీ ప్రోగ్రామ్ ఆగకుండా కొనసాగుతుంది.', 'तब आपका प्रोग्राम रुकने के बजाय चलता रहता है।'],
+  '{n} ready-made articles are on this page. Publish them under your name to edit them and to allow likes and comments.': ['Ee page lo {n} ready-made articles unnayi. Vaatini edit cheyadaniki, likes mariyu comments kosam mee peru tho publish cheyandi.', 'ఈ పేజీలో {n} సిద్ధంగా ఉన్న వ్యాసాలు ఉన్నాయి. వాటిని మార్చడానికి, లైక్‌లు, కామెంట్‌ల కోసం మీ పేరుతో ప్రచురించండి.', 'इस पेज पर {n} तैयार लेख हैं। उन्हें बदलने और लाइक व टिप्पणियाँ चालू करने के लिए अपने नाम से प्रकाशित करें।'],
+  'Publish all': ['Anni publish cheyandi', 'అన్నీ ప్రచురించండి', 'सभी प्रकाशित करें'],
+  '{n} of {total} published': ['{total} lo {n} publish ayyayi', '{total} లో {n} ప్రచురించబడ్డాయి', '{total} में से {n} प्रकाशित'],
 };

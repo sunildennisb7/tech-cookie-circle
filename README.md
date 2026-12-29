@@ -43,6 +43,7 @@ You now have a Teacher badge, a Reports page, Delete and Ban buttons, and **Writ
 - Languages (English, Tinglish, Telugu, Hindi): `js/translations.js`. If you change any English text elsewhere, change it there too.
 - Topics, rules and report reasons: `js/topics.js`
 - Learning paths and their videos: `js/paths.js`. Quiz and daily questions: `js/questions.js`. Badges: `js/badges.js`.
+- Ready-made articles: one file each in `content/blog`. After a change, run `npm run articles`. Until an admin chooses **Publish all** on the blog, everyone reads them straight from here. After that, the blog's own copies are shown and edited there.
 - Lab exercises: `js/labs.js`. The practice terminal's commands are in `js/terminal.js`. Answers are in the public code, so the lab suits practice, not prizes.
 - Colours and fonts: the top of `css/style.css`
 - The 3D cookie and its other shapes: `js/cookie3d.js`
@@ -53,6 +54,7 @@ You now have a Teacher badge, a Reports page, Delete and Ban buttons, and **Writ
 No build step. `npm start` serves the app at <http://127.0.0.1:8080>. Add `?demo` to use sample posts instead of the real database.
 
 - `npm install`, then `npm run test:rules` tests the security rules (needs Java 11 or newer).
+- `npm run test:articles` runs the programs in the articles and compares what they print.
 - `npm run test:text` checks that every text has all its translations and that every lab can be solved.
-- `tests/e2e.cjs`, `tests/sections.cjs`, `tests/features.cjs`, `tests/languages.cjs` and `tests/notifications.cjs` drive the pages in a browser.
+- `tests/e2e.cjs`, `tests/sections.cjs`, `tests/features.cjs`, `tests/guides.cjs`, `tests/languages.cjs` and `tests/notifications.cjs` drive the pages in a browser.
 - `npm run vendor` rebuilds the files in `vendor/` after a Firebase or Three.js update.

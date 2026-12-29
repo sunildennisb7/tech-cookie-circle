@@ -144,6 +144,17 @@ export function createStore(config, { emulator = false } = {}) {
       const s = await fb.getDoc(fb.doc(db, 'blog', id));
       return s.exists() ? read(s) : null;
     },
+    // Ready-made articles (js/guides.js) keep their id when an admin publishes them.
+    async hasGuides() {
+      const s = await fb.getDocs(fb.query(fb.collection(db, 'blog'), fb.where(fb.documentId(), '>=', 'guide-'), fb.where(fb.documentId(), '<', 'guide.'), fb.limit(1)));
+      return !s.empty;
+    },
+    async publishGuide(id, fields) {
+      const ref = fb.doc(db, 'blog', id);
+      if ((await fb.getDoc(ref)).exists()) return;
+      const now = fb.serverTimestamp();
+      await fb.setDoc(ref, { uid: me.uid, name: me.name, ...fields, helpful: [], createdAt: now, updatedAt: now });
+    },
     async listDrafts() {
       const s = await fb.getDocs(fb.query(fb.collection(db, 'drafts'), fb.orderBy('updatedAt', 'desc'), fb.limit(50)));
       return s.docs.map((d) => ({ ...d.data(), id: d.id }));

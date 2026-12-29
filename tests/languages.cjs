@@ -20,7 +20,7 @@ const FINE = /^(Tech|Cookie|Circle|Google|English|Tinglish|Firebase|README|code|
         while (walk.nextNode()) {
           const el = walk.currentNode.parentElement;
           // Skip what people wrote themselves.
-          if (!el.checkVisibility() || el.closest('.card h2, .excerpt, .note b, #post h1, .text, .raw, .article-card .meta, .article h1, .article .meta, .article .kind, .article-card .kind, .tags, .poll .option, code, .certificate, .screen, script, style, noscript, option[lang]')) continue;
+          if (!el.checkVisibility() || el.closest('.card h2, .excerpt, .note b, #post h1, .text, .raw, .article-card .meta, .article h1, .article .meta, .article .kind, .article-card .kind, .tags, svg, #series ol, .poll .option, code, .certificate, .screen, script, style, noscript, option[lang]')) continue;
           words.push(...(walk.currentNode.data.match(/[A-Za-z]{3,}/g) || []));
         }
         const cut = [...document.querySelectorAll('button, .btn, .filters a, .tabbar a, h1, h2')].filter((e) => e.checkVisibility() && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent);

@@ -4,11 +4,28 @@ import { esc, safeUrl, ago, rich } from './format.js';
 import { markdown, minutes } from './markdown.js';
 import { MESSAGES } from './messages.js';
 import { tr } from './i18n.js';
+import { guide, guides, isGuide } from './guides.js';
 
 const PAGE = 12;
-const byline = (a) => `<p class="meta"><span>${esc(a.name)}</span> <time>${ago(a.createdAt)}</time> <span>${tr('{n} min read', { n: minutes(a.body) })}</span></p>`;
+const byline = (a) => `<p class="meta"><span>${esc(a.name)}</span> <time>${ago(a.createdAt)}</time> <span>${tr('{n} min read', { n: a.minutes || minutes(a.body) })}</span></p>`;
 const tags = (a) => (a.tags?.length ? `<p class="tags">${a.tags.map((t) => `<a href="#/blog?tag=${encodeURIComponent(t)}">#${esc(t)}</a>`).join(' ')}</p>` : '');
 const partOf = (a) => (a.series ? `<p class="kind">${esc(a.series)} · ${tr('Part {n}', { n: a.part || 1 })}</p>` : '');
+const SUBJECTS = ['hacking', 'programming', 'sap', 'linux', 'web', 'cloud', 'security', 'career', 'beginners', 'tinglish'];
+// A drawn cover for articles without a picture: cubes in the subject's colours.
+const LOOK = { tinglish: ['TE', '#ff5ccd'], sap: ['SAP', '#45b5ff'], hacking: ['>_', '#c9ff3b'], security: ['***', '#2fe6b0'], linux: ['$', '#ffd84a'], python: ['py', '#ffd84a'], javascript: ['JS', '#ffd84a'], typescript: ['TS', '#45b5ff'], java: ['Java', '#ff9d42'], c: ['C', '#45b5ff'], cpp: ['C++', '#45b5ff'], go: ['Go', '#2fe6b0'], rust: ['Rs', '#ff6257'], php: ['php', '#b8a0ff'], ruby: ['Rb', '#ff6257'], sql: ['SQL', '#2fe6b0'], bash: ['$', '#c9ff3b'], cloud: ['~/', '#45b5ff'], ai: ['AI', '#ff5ccd'], git: ['git', '#ff6257'], web: ['</>', '#ff9d42'], programming: ['{ }', '#b8a0ff'] };
+function drawn(a) {
+  const own = ['tinglish', 'sap'].find((t) => a.tags?.includes(t)) || (a.series === 'Programming languages' && a.tags?.find((t) => LOOK[t] && t !== 'programming')) || a.tags?.find((t) => LOOK[t]);
+  const [mark, color] = LOOK[own] || LOOK.programming;
+  let seed = [...a.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 2147483647, 7);
+  const next = () => { seed = (seed * 48271) % 2147483647; return seed / 2147483647; };
+  const cubes = Array.from({ length: 26 }, () => {
+    const s = 8 + next() * 20;
+    const x = 200 + next() * 440;
+    const y = 10 + next() * 250;
+    return `<g transform="translate(${x.toFixed()} ${y.toFixed()})" opacity="${(0.35 + next() * 0.65).toFixed(2)}" fill="${[color, '#7b4dff', color, '#4b2f9a'][Math.floor(next() * 4)]}"><path d="M0 ${-s}L${s} ${-s / 2}L0 0L${-s} ${-s / 2}z" fill-opacity="1"/><path d="M${-s} ${-s / 2}L0 0V${s}L${-s} ${s / 2}z" fill-opacity=".62"/><path d="M${s} ${-s / 2}L0 0V${s}L${s} ${s / 2}z" fill-opacity=".36"/></g>`;
+  }).join('');
+  return `<svg class="cover" viewBox="0 0 640 280" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect width="640" height="280" fill="#160e2b"/>${cubes}<text x="34" y="176" fill="${color}" stroke="#160e2b" stroke-width="14" paint-order="stroke">${esc(mark)}</text></svg>`;
+}
 const cover = (a) => (a.cover ? `<img class="cover" src="${esc(a.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '');
 
 export function createBlog(ui) {
@@ -16,10 +33,17 @@ export function createBlog(ui) {
   const oldRules = () => tr(MESSAGES['rules-old']);
   const problem = (e) => (e?.code === 'permission-denied' ? oldRules() : explain(e));
 
+  // The ready-made articles, unless an admin has already published them.
+  const waiting = async () => {
+    const posted = await store.hasGuides().catch(() => false);
+    return posted ? [] : guides().catch((e) => { console.info(e); return []; });
+  };
+
   function list(tag = '') {
     main.innerHTML = `<div class="section-head"><div><h1>${tr('Blog')}${tag ? ` <span class="tag">#${esc(tag)}</span>` : ''}</h1>${tag ? `<p><a href="#/blog">${tr('Show all articles')}</a></p>` : ''}<p class="quiet">${tr('Lessons, news and guides from the Tech Cookie team.')}</p></div>
         ${ui.me?.isAdmin ? `<a class="btn primary" href="#/write">${tr('Write an article')}</a>` : ''}</div>
-      <div id="drafts"></div>
+      <nav class="tags subjects">${SUBJECTS.map((t) => `<a href="#/blog?tag=${t}"${t === tag ? ' aria-current="page"' : ''}>#${t}</a>`).join('')}</nav>
+      <div id="ready"></div><div id="drafts"></div>
       <ul class="feed articles enter" id="articles">${loading('li')}</ul>
       <button class="btn wide" id="more" hidden>${tr('Show older articles')}</button>`;
     if (!tag) decode($('h1', main));
@@ -27,17 +51,55 @@ export function createBlog(ui) {
     let stop = () => {};
     const load = () => {
       stop();
-      const show = (items, hasMore) => {
-        paint($('#articles'), items.map((a) => `<li class="card article-card">${cover(a)}<div>${partOf(a)}
+      let posted = null;
+      let ready = null;
+      const show = (items, hasMore) => { posted = items; more = hasMore; draw(); };
+      let more = false;
+      const draw = () => {
+        if (!posted || !ready || !$('#articles')) return;
+        const all = [...posted, ...ready].sort((x, y) => y.createdAt - x.createdAt);
+        const items = tag ? all : all.slice(0, max);
+        paint($('#articles'), items.map((a) => `<li class="card article-card">${cover(a) || drawn(a)}<div>${partOf(a)}
           <h2><a href="#/blog/${esc(a.id)}">${esc(a.title)}</a></h2>
           ${a.summary ? `<p class="excerpt">${esc(a.summary)}</p>` : ''}${byline(a)}${tags(a)}</div></li>`).join('')
           || `<li class="empty">${tr('No articles yet.')}</li>`);
-        $('#more').hidden = !hasMore;
+        $('#more').hidden = !more && all.length <= items.length;
       };
-      const oops = (e) => { if ($('#articles')) $('#articles').innerHTML = `<li class="empty">${esc(problem(e))}</li>`; };
+      // Without the database, the ready-made articles are still there to read.
+      const oops = (e) => {
+        if (!$('#articles')) return;
+        if (ready?.length) { console.info('Only ready-made articles:', e.code); show([], false); } else if (ready) $('#articles').innerHTML = `<li class="empty">${esc(problem(e))}</li>`; else failed = e;
+      };
+      let failed = null;
+      waiting().then((list2) => {
+        ready = list2.filter((a) => !tag || a.tags.includes(tag));
+        offer(list2);
+        if (failed) oops(failed); else draw();
+      });
       if (tag) store.articlesWith('tags', tag).then((items) => { if ($('#articles')) show(items, false); }, oops);
       else stop = store.watchBlog(max, show, oops);
     };
+    // Lets an admin publish the ready-made articles as their own.
+    const offer = (list2) => {
+      const box = $('#ready');
+      if (!box || !list2.length || !ui.me?.isAdmin) return;
+      box.innerHTML = `<div class="alerts"><p>${tr('{n} ready-made articles are on this page. Publish them under your name to edit them and to allow likes and comments.', { n: list2.length })}</p><button type="button" class="btn primary">${tr('Publish all')}</button><p class="error" role="alert"></p></div>`;
+      $('button', box).onclick = async (e) => {
+        const b = e.target;
+        b.disabled = true;
+        try {
+          for (const [i, a] of [...list2].reverse().entries()) {
+            b.textContent = tr('{n} of {total} published', { n: i, total: list2.length });
+            const { title, summary, cover: image, body, tags: labels, series, part } = await guide(a.id);
+            await store.publishGuide(a.id, { title, summary, cover: image, body, tags: labels, series, part });
+          }
+          box.innerHTML = '';
+          ui.toast(tr('Published'));
+          if (route0 === location.hash) load();
+        } catch (err) { b.disabled = false; b.textContent = tr('Publish all'); $('.error', box).textContent = problem(err); }
+      };
+    };
+    const route0 = location.hash;
     $('#more').onclick = () => { max += PAGE; load(); };
     load();
     if (ui.me?.isAdmin) {
@@ -53,7 +115,10 @@ export function createBlog(ui) {
   async function article(id, stillHere) {
     main.innerHTML = loading('p');
     let a;
-    try { a = await store.getArticle(id); } catch (e) {
+    try {
+      a = await store.getArticle(id).catch((e) => { if (isGuide(id)) return null; throw e; });
+      if (!a && isGuide(id) && (await waiting()).length) a = await guide(id);
+    } catch (e) {
       if (stillHere()) main.innerHTML = `<p class="empty">${esc(problem(e))}</p>`;
       return;
     }
@@ -63,11 +128,17 @@ export function createBlog(ui) {
       ${partOf(a)}<h1>${esc(a.title)}</h1>${byline(a)}${tags(a)}${cover(a)}<div class="text prose">${markdown(a.body)}</div>
       <nav id="series"></nav>
       <div class="row"><span id="like"></span>${ui.saveButton('b', a.id, a.title)}<button class="link" data-act="share">${tr('Copy link')}</button>
-      ${ui.me?.isAdmin ? `<a class="btn" href="#/write/${esc(a.id)}">${tr('Edit')}</a><button class="link" data-act="delete-article" data-id="${esc(a.id)}">${tr('Delete')}</button>` : ''}</div>
-      <section id="comments" aria-label="${tr('Comments')}"></section>
-      <form data-form="article-comment" class="reply"><label>${tr('Your comment')}<textarea name="body" rows="3" required maxlength="3000"></textarea></label><p class="error" role="alert"></p><button type="submit" class="btn primary">${tr('Send')}</button></form></article>`;
+      ${ui.me?.isAdmin && !a.guide ? `<a class="btn" href="#/write/${esc(a.id)}">${tr('Edit')}</a><button class="link" data-act="delete-article" data-id="${esc(a.id)}">${tr('Delete')}</button>` : ''}</div>
+      ${a.guide ? '</article>' : `<section id="comments" aria-label="${tr('Comments')}"></section>
+      <form data-form="article-comment" class="reply"><label>${tr('Your comment')}<textarea name="body" rows="3" required maxlength="3000"></textarea></label><p class="error" role="alert"></p><button type="submit" class="btn primary">${tr('Send')}</button></form></article>`}`;
     ui.setTitle(a.title);
     decode($('h1', main));
+    const series = (all) => {
+      if (!stillHere() || all.length < 2) return;
+      all.sort((x, y) => (x.part || 1) - (y.part || 1));
+      $('#series').innerHTML = `<h2>${tr('More in this series')}</h2><ol>${all.map((x) => `<li value="${x.part || 1}">${x.id === a.id ? `<b aria-current="page">${esc(x.title)}</b>` : `<a href="#/blog/${esc(x.id)}">${esc(x.title)}</a>`}</li>`).join('')}</ol>`;
+    };
+    if (a.guide) { series((await guides()).filter((x) => x.series === a.series)); return; }
     let comments = [];
     const draw = () => {
       const liked = !!ui.me && (a.helpful || []).includes(ui.me.uid);
@@ -91,11 +162,7 @@ export function createBlog(ui) {
     ui.setRedraw(draw, ui.me?.isAdmin);
     comment = (body) => store.addArticleComment(a.id, body).catch((e) => { throw ui.friendly(problem(e)); });
     if (a.series) {
-      store.articlesWith('series', a.series).then((all) => {
-        if (!stillHere() || all.length < 2) return;
-        all.sort((x, y) => (x.part || 1) - (y.part || 1));
-        $('#series').innerHTML = `<h2>${tr('More in this series')}</h2><ol>${all.map((x) => `<li value="${x.part || 1}">${x.id === a.id ? `<b aria-current="page">${esc(x.title)}</b>` : `<a href="#/blog/${esc(x.id)}">${esc(x.title)}</a>`}</li>`).join('')}</ol>`;
-      }, console.info);
+      store.articlesWith('series', a.series).then(series, console.info);
     }
   }
 

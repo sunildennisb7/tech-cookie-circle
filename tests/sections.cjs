@@ -93,7 +93,7 @@ const base = `http://127.0.0.1:8080/?${mode === 'live' ? 'emulator' : 'demo'}`;
 
   await go(a, '#/blog', '.section-head .btn');
   await a.click('.section-head .btn');
-  await a.fill('.editor [name=title]', 'Nmap <b>basics</b>');
+  await a.fill('.editor [name=title]', 'Zmap <b>basics</b>');
   await a.fill('.editor [name=body]', '## Start\n\nHello **bold *deep* text** and `code` [site](https://example.com) [bad](javascript:alert(1))\n\n- one\n- two\n\n<script>window.bad=1</script>\n\n```\nnmap 10.10.10.5\n```\n\nhttps://youtu.be/dQw4w9WgXcQ');
   await a.reload();
   await a.waitForSelector('#discard');
@@ -120,11 +120,11 @@ const base = `http://127.0.0.1:8080/?${mode === 'live' ? 'emulator' : 'demo'}`;
   assert.equal(await a.evaluate(() => window.bad), undefined);
   await shot(a, 'article');
   await a.click('.article a[href^="#/write/"]');
-  await a.fill('.editor [name=title]', 'Nmap for beginners');
+  await a.fill('.editor [name=title]', 'Zmap test lesson');
   await a.click('.editor [type=submit]');
-  await a.waitForSelector('.article h1:has-text("Nmap for beginners")');
+  await a.waitForSelector('.article h1:has-text("Zmap test lesson")');
   const link = await a.evaluate(() => location.hash);
-  await go(a, '#/blog', '.article-card:has-text("Nmap for beginners")');
+  await go(a, '#/blog', '.article-card:has-text("Zmap test lesson")');
   assert.equal(await a.locator('#drafts .note').count(), 0);
 
   const reader = await open({ viewport: { width: 375, height: 760 }, isMobile: true, hasTouch: true });
@@ -146,7 +146,7 @@ const base = `http://127.0.0.1:8080/?${mode === 'live' ? 'emulator' : 'demo'}`;
   await a.click('[data-act=delete-article]');
   await a.click('[data-form=confirm] [type=submit]');
   await a.waitForSelector('#articles');
-  await a.waitForFunction(() => !document.body.textContent.includes('Nmap for beginners'));
+  await a.waitForFunction(() => !document.body.textContent.includes('Zmap test lesson'));
 
   if (mode === 'demo') {
     // Sorting, voting both ways, and an order that stays put while voting.
