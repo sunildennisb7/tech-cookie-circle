@@ -1,6 +1,7 @@
 import { firebaseConfig } from './config.js';
 import { TOPICS, TYPES, REPORT_REASONS, RULES } from './topics.js';
 import { MESSAGES } from './messages.js';
+import { calm, startSpace, warp, decode, arrive, burst, pulse, slideIn } from './motion.js';
 import { LANGUAGES, language, setLanguage, tr } from './i18n.js';
 import { esc, safeUrl, youtubeId, rich, plain, ago } from './format.js';
 
@@ -9,8 +10,6 @@ const main = $('#main');
 const dialog = $('#dialog');
 const PAGE = 20;
 const SEARCH_SIZE = 200;
-
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const useEmulator = location.hostname === '127.0.0.1' && new URLSearchParams(location.search).has('emulator');
 const useDemo = location.hostname === '127.0.0.1' && new URLSearchParams(location.search).has('demo');
@@ -40,6 +39,7 @@ const explain = (e) => {
 let toastTimer;
 function toast(text) {
   $('#toast').textContent = text;
+  slideIn($('#toast'));
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $('#toast').textContent = ''; }, 4500);
 }
@@ -239,7 +239,7 @@ function alertsRow() {
 }
 function inboxPage() {
   const list = inbox.off ? `<li class="empty">${tr('Notifications are not turned on yet. The owner needs to publish the newest rules in Firebase (README, step 2).')}</li>`
-    : !inbox.ready ? `<li class="quiet">${tr('Loading…')}</li>`
+    : !inbox.ready ? loading('li')
       : inbox.items.map((n) => `<li><a class="note${n.seen ? '' : ' new'}" href="#/post/${esc(n.postId)}">
           <span>${esc(inboxText(n))}</span><b>${esc(n.title)}</b><time>${ago(n.createdAt)}</time></a></li>`).join('')
         || `<li class="empty">${tr('No notifications yet. When someone replies to you, it shows up here.')}</li>`;
@@ -252,6 +252,7 @@ function inboxPage() {
 
 let cookie = null;
 let cookieAsked = false;
+let heroShown = '';
 function hero() {
   const { page, params } = route();
   const show = page === '' && !params.get('q');
@@ -263,7 +264,11 @@ function hero() {
     : `<h1>${tr('Learn ethical hacking. *Together.*').replace(/\*(.+?)\*/, '<em>$1</em>')}</h1>
       <p>${tr('A free community for ethical hacking, Kali Linux, Python and cyber safety. Ask in any language you like.')}</p>
       <div class="row"><button class="btn primary big" data-act="join">${tr('Join free')}</button><a class="btn big" href="#/?type=question">${tr('Browse questions')}</a></div>`;
-  if ($('#hero-text').innerHTML !== html) $('#hero-text').innerHTML = html;
+  if (heroShown !== html) {
+    heroShown = html;
+    $('#hero-text').innerHTML = html;
+    decode($('#hero-text h1'));
+  }
   if (!cookieAsked) { cookieAsked = true; loadCookie(); }
 }
 async function loadCookie() {
@@ -295,26 +300,15 @@ if (!calm && matchMedia('(hover: hover)').matches) {
     el.style.setProperty('--rx', `${(0.5 - y) * 5}deg`);
   }, { passive: true });
 }
-// Little cubes fly out when something is marked helpful.
-function sparks(button) {
-  if (calm) return;
-  const b = button.getBoundingClientRect();
-  for (let i = 0; i < 12; i += 1) {
-    const s = document.createElement('i');
-    s.className = 'spark';
-    s.style.left = `${b.left + b.width / 2}px`;
-    s.style.top = `${b.top + b.height / 2}px`;
-    document.body.append(s);
-    const a = (i / 12) * Math.PI * 2;
-    const d = 40 + Math.random() * 40;
-    s.animate([
-      { transform: 'translate(-50%, -50%) rotate3d(1, 1, 0, 0deg)', opacity: 1 },
-      { transform: `translate(${Math.cos(a) * d}px, ${Math.sin(a) * d}px) rotate3d(1, 1, 0, 400deg) scale(.2)`, opacity: 0 },
-    ], { duration: 650, easing: 'cubic-bezier(.1,.7,.3,1)' }).onfinish = () => s.remove();
-  }
-}
+// A ring opens wherever a button or link-button is pressed.
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button, .btn, .tabbar a, .topics a, .filters a')) pulse(e.clientX, e.clientY);
+}, { passive: true });
 
 /* ---------- pieces ---------- */
+
+const cube = '<span class="cube" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
+function loading(tag, text = tr('Loading…')) { return `<${tag} class="loading">${cube}${text}</${tag}>`; }
 
 const person = (x) => `<a href="#/user/${encodeURIComponent(x.uid)}">${esc(x.name)}</a>${teachers.has(x.uid) ? ` <span class="teacher">${tr('Teacher')}</span>` : ''}`;
 const meta = (p) => `<p class="meta"><a class="topic" href="#/topic/${esc(p.topic)}">${esc(tr(topicOf(p.topic).name))}</a> ${person(p)} <time>${ago(p.createdAt)}</time></p>`;
@@ -354,13 +348,14 @@ function feedPage(topic, params) {
   const t = topic && topicOf(topic);
   const base = topic ? `#/topic/${topic}` : '#/';
   main.innerHTML = `
-    ${q ? `<h1>${tr('Results for “{q}”', { q: esc(q) })}</h1>` : t ? `<h1 class="topic-title" style="--c:${t.color}">${esc(tr(t.name))}</h1>` : ''}
+    ${q ? `<h1>${tr('Results for “{q}”', { q: esc(q) })}</h1>` : t ? `<h1 class="topic-title" style="--c:${t.color}">${cube}<span>${esc(tr(t.name))}</span></h1>` : ''}
     ${q ? `<p class="quiet">${tr('Looking through the latest {n} posts.', { n: SEARCH_SIZE })} <a href="#/">${tr('Clear search')}</a></p>`
       : `<div class="filters">${[{ id: '', plural: 'Everything' }, ...TYPES].map((x) => `<a href="${base}${x.id ? `?type=${x.id}` : ''}"${x.id === type ? ' aria-current="true"' : ''}>${tr(x.plural)}</a>`).join('')}</div>`}
-    <ul class="feed" id="feed"><li class="quiet">${tr('Loading posts…')}</li></ul>
+    <ul class="feed" id="feed">${loading('li', tr('Loading posts…'))}</ul>
     <button class="btn wide" id="more" hidden>${tr('Show older posts')}</button>`;
   const list = $('#feed');
   const more = $('#more');
+  decode($('h1 > span:not(.cube)', main) || $('h1', main));
   let max = q ? SEARCH_SIZE : PAGE;
   let first = true;
   let stop = () => {};
@@ -386,7 +381,7 @@ function feedPage(topic, params) {
 }
 
 function postPage(id) {
-  main.innerHTML = `<article id="post"><p class="quiet">${tr('Loading…')}</p></article>
+  main.innerHTML = `<article id="post">${loading('p')}</article>
     <section id="comments" aria-label="${tr('Replies')}"></section>
     <form data-form="comment" class="reply" hidden>
       <label><span id="reply-label">${tr('Your reply')}</span><textarea name="body" rows="4" required maxlength="3000"></textarea>
@@ -398,13 +393,14 @@ function postPage(id) {
   const form = $('form', main);
   let post = null;
   let comments = null;
+  let seen = null; // replies already on screen, so that new ones can make an entrance
   let video = '';
   const drawComments = () => {
     if (!post || !comments) return;
     const canMark = isMine(post) && post.type === 'question' && !me.isBanned;
     const sorted = [...comments].sort((a, b) => (b.id === post.answerId) - (a.id === post.answerId));
     paint(list, `<h2>${comments.length ? replies({ ...post, commentCount: comments.length }) : tr('No replies yet')}</h2>` + sorted.map((c) => `
-      <div class="comment${c.id === post.answerId ? ' best' : ''}">
+      <div class="comment${c.id === post.answerId ? ' best' : ''}${seen && !seen.has(c.id) ? ' new' : ''}">
         ${c.id === post.answerId ? `<p class="solved">${tr('Marked as the answer')}</p>` : ''}
         <p class="meta">${person(c)} <time>${ago(c.createdAt)}</time></p>
         <div class="text">${rich(c.body)}</div>
@@ -414,6 +410,9 @@ function postPage(id) {
           ${isMine(c) ? '' : `<button class="link" data-act="report" data-cid="${esc(c.id)}">${tr('Report')}</button>`}
         </div>
       </div>`).join(''));
+    if (!seen || comments.some((c) => !seen.has(c.id))) {
+      seen = new Set(comments.map((c) => c.id));
+    }
   };
   const drawPost = () => {
     const p = post;
@@ -424,6 +423,7 @@ function postPage(id) {
       box.innerHTML = `<p class="kind">${tr(typeOf(p.type).name)}</p><h1>${esc(p.title)}</h1>${meta(p)}
         <div class="text" id="post-body">${rich(p.body)}</div><div id="post-link"></div><div class="row" id="post-actions"></div>`;
       setTitle(p.title);
+      decode($('h1', box));
     }
     if (url && video !== url) {
       video = url;
@@ -466,7 +466,7 @@ async function userPage(uid) {
     ${mine ? `<div class="row"><button class="btn" data-act="edit-profile">${tr('Edit profile')}</button><button class="btn" data-act="signout">${tr('Sign out')}</button></div>` : ''}
     ${me?.isAdmin && !mine ? `<div class="row"><button class="btn" data-act="ban" data-uid="${esc(uid)}" data-name="${esc(profile.name)}">${tr('Ban this person')}</button></div>` : ''}
     ${mine && me.isAdmin ? `<p><a href="#/reports">${tr('Review reports')}</a></p>` : ''}
-    <ul class="feed">${posts.map(card).join('') || `<li class="empty">${tr('No posts yet.')}</li>`}</ul>`;
+    <ul class="feed enter">${posts.map(card).join('') || `<li class="empty">${tr('No posts yet.')}</li>`}</ul>`;
 }
 
 async function reportsPage() {
@@ -496,7 +496,7 @@ function render() {
   if (page === 'post' && /^[\w-]+$/.test(id)) postPage(id);
   else if (page === 'topic' && TOPICS.some((t) => t.id === id)) feedPage(id, params);
   else if (page === 'user' || page === 'me' || page === 'reports' || page === 'inbox') {
-    main.innerHTML = `<p class="quiet">${tr('Loading…')}</p>`;
+    main.innerHTML = loading('p');
     if (page !== 'user' && !userReady) return;
     if ((page === 'me' || page === 'inbox') && !me?.name) {
       main.innerHTML = `<h1>${tr('Your profile')}</h1><p>${tr('Join to ask questions, share resources and track your progress.')}</p><button class="btn primary" data-act="join">${tr('Join')}</button>`;
@@ -515,7 +515,8 @@ window.addEventListener('hashchange', () => {
   if (path !== lastPath || route().params.get('q')) window.scrollTo(0, 0);
   lastPath = path;
   main.focus({ preventScroll: true });
-  if (!calm) main.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' });
+  warp();
+  arrive(main);
 });
 
 /* ---------- actions ---------- */
@@ -558,10 +559,13 @@ const ACTIONS = {
   'edit-profile': nameDialog,
   compose: () => needMember(composeDialog),
   helpful: (b) => needMember(() => {
-    if (!b.dataset.on) sparks(b);
+    if (!b.dataset.on) burst(b);
     store.setHelpful(b.dataset.id, !b.dataset.on).catch(showError);
   }),
-  answer: (b) => store.setAnswer(current.post(), current.post().answerId === b.dataset.cid ? null : current.comments().find((c) => c.id === b.dataset.cid)).catch(showError),
+  answer: (b) => {
+    if (current.post().answerId !== b.dataset.cid) burst(b, 34);
+    store.setAnswer(current.post(), current.post().answerId === b.dataset.cid ? null : current.comments().find((c) => c.id === b.dataset.cid)).catch(showError);
+  },
   'read-all': () => markSeen(unread()),
   async alerts() { await Notification.requestPermission(); if (route().page === 'inbox') inboxPage(); },
   async share() {
@@ -653,6 +657,9 @@ store.onUser((u) => {
   }
 }, showError);
 applyLanguage();
+startSpace($('#space'));
+$('#topics').classList.add('enter');
+setTimeout(() => $('#topics').classList.remove('enter'), 1500);
 render();
 store.teacherIds().then((ids) => { teachers = new Set(ids); if (ids.length) { if (redraw) redraw(); else render(); } }, console.error);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');

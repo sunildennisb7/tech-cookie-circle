@@ -39,7 +39,8 @@ You now have a Teacher badge, a Reports page, and Delete and Ban buttons.
 - Languages (English, Tinglish, Telugu, Hindi): `js/translations.js`. If you change any English text elsewhere, change it there too.
 - Topics, rules and report reasons: `js/topics.js`
 - Colours and fonts: the top of `css/style.css`
-- The 3D cookie: `js/cookie3d.js`
+- The 3D cookie and its other shapes: `js/cookie3d.js`
+- Other animations: `js/motion.js`, and "Motion" in `css/style.css`
 
 ## For developers
 

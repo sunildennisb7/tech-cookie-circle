@@ -1,12 +1,12 @@
 // Add or rename topics here. An id may use only small letters and dashes,
 // and must not be changed once people have posted in it.
 export const TOPICS = [
-  { id: 'ethical-hacking', name: 'Ethical hacking', color: '#ff5a4f' },
-  { id: 'kali-linux', name: 'Kali Linux', color: '#4c9bff' },
-  { id: 'python', name: 'Python', color: '#ffe14d' },
-  { id: 'cyber-safety', name: 'Cyber safety', color: '#2ee6a0' },
-  { id: 'coding', name: 'Coding basics', color: '#b07cff' },
-  { id: 'careers', name: 'Careers', color: '#ff6fb1' },
+  { id: 'ethical-hacking', name: 'Ethical hacking', color: '#ff6257' },
+  { id: 'kali-linux', name: 'Kali Linux', color: '#45b5ff' },
+  { id: 'python', name: 'Python', color: '#ffd84a' },
+  { id: 'cyber-safety', name: 'Cyber safety', color: '#2fe6b0' },
+  { id: 'coding', name: 'Coding basics', color: '#b493ff' },
+  { id: 'careers', name: 'Careers', color: '#ff6fc8' },
 ];
 
 export const TYPES = [
