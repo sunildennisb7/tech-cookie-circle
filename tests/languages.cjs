@@ -4,7 +4,7 @@ const { chromium } = require('playwright');
 const assert = require('node:assert');
 const out = process.argv[2];
 const base = 'http://127.0.0.1:8080/?demo';
-const FINE = /^(Tech|Cookie|Circle|Google|English|Tinglish|Firebase|README|code|http|https|Test|sample|Ravi|Meena|Kiran|Asha|help|Enter|SQL|XSS|HTML|SSH|unlock|auth|log|txt|robots|words|hash|message|Base|John|the|Ripper|bcrypt|curl|admin|guest|alert|onerror)$/;
+const FINE = /^(Tech|Cookie|Circle|Google|English|Tinglish|Firebase|README|code|http|https|Test|sample|Ravi|Meena|Kiran|Asha|help|Enter|SQL|XSS|HTML|SSH|unlock|auth|log|txt|robots|words|hash|message|Base|John|the|Ripper|bcrypt|curl|admin|guest|alert|onerror|root|sudo|flag|etc|passwd|view|file|menu|capture|pcap|tcpdump|cookie|jpg|strings|holiday|exiftool|config|password|Git|OTP|Nmap|YouTube|HTTPS|HTTP)$/;
 (async () => {
   const browser = await chromium.launch();
   const run = async (lang, size) => {
@@ -20,7 +20,7 @@ const FINE = /^(Tech|Cookie|Circle|Google|English|Tinglish|Firebase|README|code|
         while (walk.nextNode()) {
           const el = walk.currentNode.parentElement;
           // Skip what people wrote themselves.
-          if (!el.checkVisibility() || el.closest('.card h2, .excerpt, .note b, #post h1, .text, .raw, .article-card .meta, .article h1, .article .meta, .screen, script, style, noscript, option[lang]')) continue;
+          if (!el.checkVisibility() || el.closest('.card h2, .excerpt, .note b, #post h1, .text, .raw, .article-card .meta, .article h1, .article .meta, .article .kind, .article-card .kind, .tags, .poll .option, code, .certificate, .screen, script, style, noscript, option[lang]')) continue;
           words.push(...(walk.currentNode.data.match(/[A-Za-z]{3,}/g) || []));
         }
         const cut = [...document.querySelectorAll('button, .btn, .filters a, .tabbar a, h1, h2')].filter((e) => e.checkVisibility() && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent);
@@ -31,7 +31,7 @@ const FINE = /^(Tech|Cookie|Circle|Google|English|Tinglish|Firebase|README|code|
       assert(r.search > 150, `${lang} ${size} ${where}: search box is only ${r.search}px`);
       assert.deepEqual(r.cut, [], `${lang} ${size} ${where}: cut off`);
       if (lang === 'te' || lang === 'hi') assert.deepEqual(r.words.filter((w) => !FINE.test(w)), [], `${lang} ${where}: English left`);
-      if (['home', 'compose', 'post', 'inbox', 'blog', 'write', 'lab', 'scan-the-server'].includes(where)) await p.screenshot({ path: `${out}/lang-${lang}-${size}-${where}.png` });
+      if (['home', 'learn', 'badges', 'poll', 'path kali', 'compose', 'post', 'inbox', 'blog', 'write', 'lab', 'scan-the-server'].includes(where)) await p.screenshot({ path: `${out}/lang-${lang}-${size}-${where}.png` });
     };
     const go = async (hash, wait) => { await p.evaluate((h) => { location.hash = h; }, hash); await p.waitForSelector(wait); };
     await p.goto(base);
@@ -68,11 +68,25 @@ const FINE = /^(Tech|Cookie|Circle|Google|English|Tinglish|Firebase|README|code|
     await check('write');
     await go('#/lab', '.lab-card');
     await check('lab');
-    for (const id of ['hidden-file', 'make-it-run', 'catch-the-attacker', 'scan-the-server', 'forgotten-page', 'weak-password', 'decode', 'break-the-login', 'change-the-cookie', 'run-your-script']) {
+    for (const id of ['hidden-file', 'make-it-run', 'catch-the-attacker', 'scan-the-server', 'forgotten-page', 'weak-password', 'decode', 'break-the-login', 'change-the-cookie', 'run-your-script', 'borrowed-power', 'someone-elses-bill', 'read-the-source', 'climb-the-folders', 'ping-and-more', 'spot-the-phish', 'read-the-traffic', 'secret-in-a-photo', 'where-was-it-taken', 'git-never-forgets']) {
       await go(`#/lab/${id}`, `#bench .bench-head`);
       await p.evaluate(() => document.querySelectorAll('details').forEach((d) => { d.open = true; }));
       await check(id);
     }
+    await go('#/learn', '#daily .choice');
+    await check('learn');
+    for (let i = 0; i < 4 && !(await p.locator('.choice.right').count()); i += 1) await p.locator('.choice:not(:disabled)').first().click();
+    await check('daily done');
+    for (const id of ['kali', 'hacking', 'safety', 'python']) { await go(`#/learn/${id}`, '#step h2'); await check(`path ${id}`); }
+    for (const quiz of ['kali?step=4', 'hacking?step=3', 'safety?step=5', 'python?step=2']) { await go(`#/learn/${quiz}`, '.question'); await check(`quiz ${quiz}`); }
+    await go('#/following', '.empty');
+    await check('following');
+    await go('#/saved', '.empty');
+    await check('saved');
+    await go('#/me', '.badges');
+    await check('badges');
+    await go('#/post/s9', '.poll');
+    await check('poll');
     await go('#/post/s1', '.comment.best');
     await check('post');
     // Changing language keeps a half-written reply.

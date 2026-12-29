@@ -41,3 +41,27 @@ test('sql injection', () => {
   assert.throws(() => login("admin'"));
   assert.throws(() => login("' ) --"));
 });
+test('new terminal labs', () => {
+  const run = (id, ...commands) => { const sh = createShell(lab(id).files, lab(id)); return commands.map((c) => sh.exec(c).out).at(-1); };
+  assert.match(run('borrowed-power', 'cat /root/flag.txt'), /Permission denied/);
+  assert.match(run('borrowed-power', 'cd /root'), /Permission denied/);
+  assert.match(run('borrowed-power', 'ls ../../root'), /Permission denied/);
+  assert.match(run('borrowed-power', 'find /'), /home/);
+  assert.match(run('borrowed-power', 'sudo ls /root'), /not allowed/);
+  assert.match(run('borrowed-power', 'sudo -l'), /cat/);
+  assert.equal(run('borrowed-power', 'sudo cat /root/flag.txt'), lab('borrowed-power').answer);
+  assert.match(run('borrowed-power', 'sudo cat nope', 'cat /root/flag.txt'), /Permission denied/); // root ends after each command
+  assert.match(run('climb-the-folders', 'curl http://10.10.10.5/view?file=menu.txt'), /Butter/);
+  assert.match(run('climb-the-folders', 'curl http://10.10.10.5/view?file=../x%'), /not found/);
+  assert(run('climb-the-folders', lab('climb-the-folders').command).includes(lab('climb-the-folders').answer));
+  assert(run('read-the-traffic', lab('read-the-traffic').command).includes(lab('read-the-traffic').answer));
+  assert(!run('read-the-traffic', 'cat capture.pcap').includes('cookie-lover'));
+  assert(run('secret-in-a-photo', 'strings cookie.jpg').includes(lab('secret-in-a-photo').answer));
+  assert(!run('secret-in-a-photo', 'cat cookie.jpg').includes('TCC{'));
+  assert(run('where-was-it-taken', 'exiftool holiday.jpg').includes(lab('where-was-it-taken').answer));
+  assert(!run('git-never-forgets', 'cat config.txt').includes('TCC{'));
+  assert.match(run('git-never-forgets', 'git log'), /7be20f3/);
+  assert(run('git-never-forgets', 'git show 7be20f3').includes(lab('git-never-forgets').answer));
+  assert.match(run('hidden-file', 'git log'), /not a git/);
+  assert.match(run('hidden-file', 'sudo cat x'), /not allowed/);
+});

@@ -4,7 +4,9 @@ A learning-only community that works on phones and computers, in three sections:
 
 - **Community**: people ask questions, share resources, vote up or down and reply to each other in threads. Moderators can review reports, delete posts and ban people.
 - **Blog**: only admins write; everyone can read.
-- **Lab**: ten hacking exercises on pretend computers that run entirely inside the visitor's browser.
+- **Learn**: a daily challenge with a streak, learning paths made of videos, quizzes and labs, and a certificate for each finished path.
+- Polls, topics to follow, a private saved list, and badges on profiles.
+- **Lab**: twenty hacking exercises on pretend computers that run entirely inside the visitor's browser.
 
 Live at <https://sunildennisb7.github.io/tech-cookie-circle/>. Without Firebase settings in `js/config.js` it runs in
 **demo mode**, where posts stay in one browser only.
@@ -40,6 +42,7 @@ You now have a Teacher badge, a Reports page, Delete and Ban buttons, and **Writ
 
 - Languages (English, Tinglish, Telugu, Hindi): `js/translations.js`. If you change any English text elsewhere, change it there too.
 - Topics, rules and report reasons: `js/topics.js`
+- Learning paths and their videos: `js/paths.js`. Quiz and daily questions: `js/questions.js`. Badges: `js/badges.js`.
 - Lab exercises: `js/labs.js`. The practice terminal's commands are in `js/terminal.js`. Answers are in the public code, so the lab suits practice, not prizes.
 - Colours and fonts: the top of `css/style.css`
 - The 3D cookie and its other shapes: `js/cookie3d.js`
@@ -51,5 +54,5 @@ No build step. `npm start` serves the app at <http://127.0.0.1:8080>. Add `?demo
 
 - `npm install`, then `npm run test:rules` tests the security rules (needs Java 11 or newer).
 - `npm run test:text` checks that every text has all its translations and that every lab can be solved.
-- `tests/e2e.cjs`, `tests/sections.cjs`, `tests/languages.cjs` and `tests/notifications.cjs` drive the pages in a browser.
+- `tests/e2e.cjs`, `tests/sections.cjs`, `tests/features.cjs`, `tests/languages.cjs` and `tests/notifications.cjs` drive the pages in a browser.
 - `npm run vendor` rebuilds the files in `vendor/` after a Firebase or Three.js update.

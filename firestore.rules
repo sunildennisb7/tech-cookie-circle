@@ -33,8 +33,13 @@ service cloud.firestore {
     }
 
     // The blog: everyone reads, only admins write.
+    function labels(a) {
+      return a.get('tags', []) is list && a.get('tags', []).size() <= 5
+        && text(a.get('series', ''), 0, 80) && a.get('part', 1) is int && a.get('part', 1) >= 1 && a.get('part', 1) <= 99;
+    }
     function validArticle(a) {
-      return a.keys().hasOnly(['uid', 'name', 'title', 'summary', 'cover', 'body', 'createdAt', 'updatedAt'])
+      return a.keys().hasOnly(['uid', 'name', 'title', 'summary', 'cover', 'body', 'createdAt', 'updatedAt', 'tags', 'series', 'part', 'helpful', 'down'])
+        && labels(a)
         && text(a.title, 3, 140) && text(a.summary, 0, 300) && text(a.body, 1, 60000)
         && text(a.cover, 0, 500) && (a.cover == '' || a.cover.matches('https://.+'))
         && a.updatedAt == request.time;
@@ -43,15 +48,29 @@ service cloud.firestore {
       allow read: if true;
       allow create: if isAdmin() && isMember() && validArticle(request.resource.data)
         && request.resource.data.uid == me() && request.resource.data.name == myName()
+        && request.resource.data.get('helpful', []) == [] && request.resource.data.get('down', []) == []
         && request.resource.data.createdAt == request.time;
-      allow update: if isAdmin() && validArticle(request.resource.data)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'summary', 'cover', 'body', 'updatedAt']);
+      allow update: if (isMember() && onlyOwnVote())
+        || (isAdmin() && validArticle(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'summary', 'cover', 'body', 'updatedAt', 'tags', 'series', 'part']));
       allow delete: if isAdmin();
+
+      match /comments/{commentId} {
+        allow read: if true;
+        allow create: if isMember()
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'body', 'createdAt'])
+          && request.resource.data.uid == me() && request.resource.data.name == myName()
+          && text(request.resource.data.body, 1, 3000)
+          && request.resource.data.createdAt == request.time
+          && exists(/databases/$(db)/documents/blog/$(id));
+        allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
+      }
     }
     match /drafts/{id} {
       allow read, delete: if isAdmin();
       allow create, update: if isAdmin()
-        && request.resource.data.keys().hasOnly(['title', 'summary', 'cover', 'body', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['title', 'summary', 'cover', 'body', 'updatedAt', 'tags', 'series', 'part'])
+        && labels(request.resource.data)
         && text(request.resource.data.title, 0, 140) && text(request.resource.data.summary, 0, 300)
         && text(request.resource.data.cover, 0, 500) && text(request.resource.data.body, 0, 60000);
     }
@@ -71,6 +90,24 @@ service cloud.firestore {
         allow create, update: if signedIn() && me() == uid
           && request.resource.data.keys().hasOnly(['done'])
           && request.resource.data.done is list && request.resource.data.done.size() <= 200;
+      }
+
+      // Saved items, followed topics, learning steps and daily challenges. Private too.
+      match /state/main {
+        function small(key) { return request.resource.data.get(key, []) is list && request.resource.data.get(key, []).size() <= 500; }
+        allow read: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && me() == uid
+          && request.resource.data.keys().hasOnly(['saved', 'topics', 'steps', 'days', 'paths', 'best', 'made', 'badges'])
+          && small('saved') && small('topics') && small('steps') && small('days')
+          && small('best') && small('made') && small('badges')
+          && request.resource.data.get('paths', {}) is map && request.resource.data.get('paths', {}).size() <= 50;
+      }
+      // The badges everyone can see on a profile.
+      match /public/badges {
+        allow read: if true;
+        allow create, update: if isMember() && me() == uid
+          && request.resource.data.keys().hasOnly(['list'])
+          && request.resource.data.list is list && request.resource.data.list.size() <= 50;
       }
 
       // Notifications. Only their owner can read them. Someone else can add one only
@@ -117,7 +154,8 @@ service cloud.firestore {
 
     match /reports/{id} {
       allow create: if isMember()
-        && request.resource.data.keys().hasOnly(['uid', 'postId', 'commentId', 'reason', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'postId', 'commentId', 'reason', 'createdAt', 'where'])
+        && request.resource.data.get('where', '') in ['', 'blog']
         && request.resource.data.uid == me()
         && text(request.resource.data.postId, 1, 60)
         && text(request.resource.data.commentId, 0, 60)
@@ -136,9 +174,10 @@ service cloud.firestore {
 
       function validPost(p) {
         return p.keys().hasOnly(['uid', 'name', 'type', 'topic', 'title', 'body', 'link', 'createdAt',
-                                 'feeds', 'helpful', 'commentCount', 'lastComment', 'answerId'])
+                                 'feeds', 'helpful', 'commentCount', 'lastComment', 'answerId', 'options', 'votes'])
+          && (p.type == 'poll' ? validPoll(p) : !('options' in p) && !('votes' in p))
           && p.uid == me() && p.name == myName()
-          && p.type in ['question', 'resource', 'progress']
+          && p.type in ['question', 'resource', 'progress', 'poll']
           && text(p.topic, 2, 30) && p.topic.matches('[a-z-]+')
           && text(p.title, 5, 140)
           && text(p.body, 0, 5000)
@@ -148,6 +187,19 @@ service cloud.firestore {
           && p.feeds[p.topic] == request.time && p.feeds[p.type] == request.time
           && p.helpful == [] && p.commentCount == 0
           && p.lastComment == '' && p.answerId == '';
+      }
+
+      function choice(p, i) { return p.options.size() <= i || text(p.options[i], 1, 100); }
+      function validPoll(p) {
+        return p.options is list && p.options.size() >= 2 && p.options.size() <= 6 && p.votes == {}
+          && choice(p, 0) && choice(p, 1) && choice(p, 2) && choice(p, 3) && choice(p, 4) && choice(p, 5);
+      }
+      // Each person picks one option, and can change only their own pick.
+      function picksOption() {
+        return resource.data.type == 'poll' && changedOnly(['votes'])
+          && request.resource.data.votes.diff(resource.data.votes).affectedKeys().hasOnly([me()])
+          && request.resource.data.votes[me()] is int
+          && request.resource.data.votes[me()] >= 0 && request.resource.data.votes[me()] < resource.data.options.size();
       }
 
       function marksAnswer() {
@@ -173,7 +225,7 @@ service cloud.firestore {
 
       allow read: if true;
       allow create: if isMember() && validPost(request.resource.data);
-      allow update: if (isMember() && (onlyOwnVote() || marksAnswer() || countsNewComment()))
+      allow update: if (isMember() && (onlyOwnVote() || picksOption() || marksAnswer() || countsNewComment()))
         || (signedIn() && countsRemovedComment());
       allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
 

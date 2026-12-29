@@ -14,12 +14,26 @@ function authLog() {
   }).join('\n');
 }
 
+const TRAFFIC = [
+  '09:14:01 IP 192.168.1.20 > 10.10.10.5.80: GET /menu HTTP/1.1',
+  '09:14:01 IP 10.10.10.5.80 > 192.168.1.20: HTTP/1.1 200 OK',
+  '09:14:09 IP 192.168.1.33 > 10.10.10.9.443: TLS encrypted data',
+  '09:14:22 IP 192.168.1.20 > 10.10.10.5.80: POST /login HTTP/1.1  user=meena&password=cookie-lover-9',
+  '09:14:22 IP 10.10.10.5.80 > 192.168.1.20: HTTP/1.1 302 Found',
+  '09:14:30 IP 192.168.1.33 > 10.10.10.9.443: TLS encrypted data',
+].join('\n');
+
 export const SERVER = {
   ip: '10.10.10.5',
   ports: [[22, 'ssh'], [80, 'http'], [31337, 'Elite']],
   talk: {
     22: 'SSH-2.0-OpenSSH_9.6',
     31337: '*** maintenance console ***\nThis port was supposed to be closed.\nTCC{every_open_port_is_a_door}',
+  },
+  // What the "view" page can reach: a real mistake that lets a visitor climb out of the folder.
+  disk: {
+    '/var/www/site/pages/menu.txt': 'Butter cookie 20\nChocolate cookie 30',
+    '/etc/passwd': 'root:x:0:0:TCC{dot_dot_slash}:/root:/bin/bash\nwww-data:x:33:33::/var/www:/usr/sbin/nologin',
   },
   pages: {
     '/': '<h1>Cookie Bakery</h1>\n<p>Fresh cookies every day.</p>',
@@ -32,7 +46,7 @@ export const SERVER = {
 // MD5 hashes that the pretend "john" can crack, if the word is in the list it is given.
 export const CRACKED = { '05c6e8bf315391d303607ea841cbceb9': 'sunshine7' };
 
-export const TRACKS = ['Linux basics', 'Recon and passwords', 'Web security'];
+export const TRACKS = ['Linux basics', 'Recon and passwords', 'Web security', 'Safety and forensics'];
 
 export const LABS = [
   {
@@ -138,5 +152,115 @@ export const LABS = [
     hint: 'Try HTML tags. An image that fails to load can run code through onerror.',
     command: '<img src=x onerror=alert(1)>',
     defend: 'Escape user text before showing it, and add a Content Security Policy.',
+  },
+  {
+    id: 'borrowed-power', track: 0, level: 'Medium', bench: 'terminal', answer: 'TCC{sudo_rules_matter}',
+    title: 'Borrow some power',
+    learn: 'The root user controls everything. The sudo command lets normal users run chosen commands as root, and a careless rule gives away too much.',
+    task: 'You are a normal user. Find out what you may run as root, then read /root/flag.txt.',
+    hint: 'sudo can list your own rules. Then put sudo in front of the command you are allowed to use.',
+    command: 'sudo -l',
+    defend: 'Allow only the exact commands people need, and never a command that can read or change any file.',
+    files: { 'note.txt': file('The flag is in /root/flag.txt, but only root can read it.') },
+    sudo: ['cat'],
+    root: { 'flag.txt': file('TCC{sudo_rules_matter}') },
+  },
+  {
+    id: 'someone-elses-bill', track: 2, level: 'Easy', bench: 'bill', answer: 'TCC{check_who_is_asking}',
+    title: 'Someone else’s bill',
+    learn: 'Many sites put a number in the address to choose what to show. If the site does not check who is asking, changing the number shows other people’s data.',
+    task: 'You are looking at your own bill, number 104. Find the bill that belongs to the admin.',
+    hint: 'Change only the number at the end of the address, and try the ones before yours.',
+    command: 'https://cookie.shop/bill?id=101',
+    defend: 'On every request, check on the server that this person is allowed to see this record.',
+  },
+  {
+    id: 'read-the-source', track: 2, level: 'Easy', bench: 'source', answer: 'TCC{browsers_show_everything}',
+    title: 'Read the page source',
+    learn: 'Everything a page sends to your browser can be read, including its code. A password check written in the page is no check at all.',
+    task: 'This login is checked inside the page. Read the page source, find the password and log in.',
+    hint: 'Look for the line that compares what you typed with something.',
+    command: 'c00kie-jar-77',
+    defend: 'Check passwords only on the server, and never put secrets in code that visitors download.',
+  },
+  {
+    id: 'climb-the-folders', track: 2, level: 'Medium', bench: 'terminal', answer: 'TCC{dot_dot_slash}',
+    title: 'Climb the folders',
+    learn: 'Two dots mean the folder above. If a site opens whatever file name it is given, those dots can lead out of its own folder. This is path traversal.',
+    task: 'The page view?file=menu.txt opens files from one folder. Climb out of it and read /etc/passwd.',
+    hint: 'Put ../ in front of the file name. Add more of them until you reach the top.',
+    command: 'curl http://10.10.10.5/view?file=../../../../etc/passwd',
+    defend: 'Never open a file name that came from a visitor. Choose from a fixed list instead.',
+    files: { 'target.txt': file('Practice website: http://10.10.10.5/view?file=menu.txt') },
+  },
+  {
+    id: 'ping-and-more', track: 2, level: 'Medium', bench: 'ping', answer: 'TCC{user_input_is_not_a_command}',
+    title: 'Ping and a little more',
+    learn: 'Some sites put your text into a system command. If they do not check it, you can add a second command of your own. This is command injection.',
+    task: 'This tool pings an address for you. Make the server also show you its flag.txt.',
+    hint: 'In a Linux shell, a semicolon ends one command and starts the next.',
+    command: '127.0.0.1; cat flag.txt',
+    defend: 'Do not build system commands from user text. Use a safe library, and accept only valid addresses.',
+    files: { 'index.php': file('<?php system("ping -c 1 " . $_GET["host"]); ?>'), 'flag.txt': file('TCC{user_input_is_not_a_command}') },
+  },
+  {
+    id: 'spot-the-phish', track: 3, level: 'Easy', bench: 'mail', answer: 'TCC{slow_down_and_check}',
+    title: 'Spot the phish',
+    learn: 'Phishing messages copy a company you trust and push you to act fast. Small details give them away.',
+    task: 'Four parts of this email are warning signs. Select exactly those four.',
+    hint: 'Look at who really sent it, how it greets you, the time pressure and where the button goes.',
+    command: 'security@cookie-bank-login.com',
+    defend: 'Do not use links in urgent messages. Open the official app or type the address yourself.',
+  },
+  {
+    id: 'read-the-traffic', track: 3, level: 'Medium', bench: 'terminal', answer: 'cookie-lover-9',
+    title: 'Read the traffic',
+    learn: 'Data sent over plain HTTP can be read by anyone on the same network. HTTPS encrypts it on the way.',
+    task: 'capture.pcap holds recorded network traffic. Find the password that someone sent. It is the answer.',
+    hint: 'tcpdump can read a recording. Search its output for the word password.',
+    command: 'tcpdump -r capture.pcap | grep password',
+    defend: 'Use HTTPS everywhere, and do not sign in on sites whose address starts with http://.',
+    files: {
+      'capture.pcap': file('\uFFFD\uFFFD\uFFFD\uFFFD (binary data)', { kind: 'pcap capture file', packets: TRAFFIC }),
+    },
+  },
+  {
+    id: 'secret-in-a-photo', track: 3, level: 'Easy', bench: 'terminal', answer: 'TCC{pictures_can_carry_text}',
+    title: 'A secret in a photo',
+    learn: 'A file can carry more than it shows. Text hidden inside a photo does not change how the photo looks.',
+    task: 'Someone hid a flag inside cookie.jpg. Pull the readable text out of the file.',
+    hint: 'The strings command prints every readable piece of text in any file.',
+    command: 'strings cookie.jpg',
+    defend: 'Treat files from strangers with care, and check what your own files contain before you share them.',
+    files: {
+      'cookie.jpg': file('\uFFFD\uFFFD\uFFFDJFIF\uFFFD\uFFFD (binary data)', { kind: 'JPEG image data', strings: 'JFIF\nExif\n$3br\n%&\'()*456789\nCDEFGHIJSTUVWXYZ\nTCC{pictures_can_carry_text}\nIEND', exif: 'File Type      : JPEG\nImage Size     : 1200x800' }),
+    },
+  },
+  {
+    id: 'where-was-it-taken', track: 3, level: 'Easy', bench: 'terminal', answer: 'Golconda Fort',
+    title: 'Where was it taken?',
+    learn: 'Phones write extra details into photos: the time, the camera and sometimes the exact place. These details are called metadata.',
+    task: 'Read the metadata of holiday.jpg. The name of the place is the answer.',
+    hint: 'exiftool prints the metadata of a photo.',
+    command: 'exiftool holiday.jpg',
+    defend: 'Turn off location for your camera, or remove the metadata before you post a photo.',
+    files: {
+      'holiday.jpg': file('\uFFFD\uFFFD\uFFFDJFIF\uFFFD\uFFFD (binary data)', { kind: 'JPEG image data', strings: 'JFIF\nExif\nGolconda Fort', exif: 'File Type      : JPEG\nCamera Model   : Cookie Phone 7\nDate Taken     : 2026:11:14 17:42:09\nGPS Position   : 17 deg 23\' N, 78 deg 24\' E\nSub-location   : Golconda Fort' }),
+    },
+  },
+  {
+    id: 'git-never-forgets', track: 3, level: 'Medium', bench: 'terminal', answer: 'TCC{git_never_forgets}',
+    title: 'Git never forgets',
+    learn: 'Git keeps every old version of a project. A password that was deleted later is still there in the history.',
+    task: 'A developer removed a secret key from config.txt. Find it in the project’s history.',
+    hint: 'List the history first, then show the change that looks like a clean-up.',
+    command: 'git log',
+    defend: 'If a secret reaches Git, change it at once. Deleting the line is not enough.',
+    files: { 'config.txt': file('shop = Cookie Bakery\nkey = (moved somewhere safe)') },
+    git: [
+      { id: 'c41d9ab', text: 'Update shop name', diff: '-shop = Bakery\n+shop = Cookie Bakery' },
+      { id: '7be20f3', text: 'Oops, remove secret key', diff: '-key = TCC{git_never_forgets}\n+key = (moved somewhere safe)' },
+      { id: '19aa6c0', text: 'First version', diff: '+shop = Bakery\n+key = TCC{git_never_forgets}' },
+    ],
   },
 ];

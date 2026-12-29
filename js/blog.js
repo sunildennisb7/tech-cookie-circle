@@ -1,11 +1,14 @@
 // The blog: a list, an article, and the editor that only admins can open.
-import { esc, safeUrl, ago } from './format.js';
+import { burst } from './motion.js';
+import { esc, safeUrl, ago, rich } from './format.js';
 import { markdown, minutes } from './markdown.js';
 import { MESSAGES } from './messages.js';
 import { tr } from './i18n.js';
 
 const PAGE = 12;
 const byline = (a) => `<p class="meta"><span>${esc(a.name)}</span> <time>${ago(a.createdAt)}</time> <span>${tr('{n} min read', { n: minutes(a.body) })}</span></p>`;
+const tags = (a) => (a.tags?.length ? `<p class="tags">${a.tags.map((t) => `<a href="#/blog?tag=${encodeURIComponent(t)}">#${esc(t)}</a>`).join(' ')}</p>` : '');
+const partOf = (a) => (a.series ? `<p class="kind">${esc(a.series)} · ${tr('Part {n}', { n: a.part || 1 })}</p>` : '');
 const cover = (a) => (a.cover ? `<img class="cover" src="${esc(a.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : '');
 
 export function createBlog(ui) {
@@ -13,24 +16,27 @@ export function createBlog(ui) {
   const oldRules = () => tr(MESSAGES['rules-old']);
   const problem = (e) => (e?.code === 'permission-denied' ? oldRules() : explain(e));
 
-  function list() {
-    main.innerHTML = `<div class="section-head"><div><h1>${tr('Blog')}</h1><p class="quiet">${tr('Lessons, news and guides from the Tech Cookie team.')}</p></div>
+  function list(tag = '') {
+    main.innerHTML = `<div class="section-head"><div><h1>${tr('Blog')}${tag ? ` <span class="tag">#${esc(tag)}</span>` : ''}</h1>${tag ? `<p><a href="#/blog">${tr('Show all articles')}</a></p>` : ''}<p class="quiet">${tr('Lessons, news and guides from the Tech Cookie team.')}</p></div>
         ${ui.me?.isAdmin ? `<a class="btn primary" href="#/write">${tr('Write an article')}</a>` : ''}</div>
       <div id="drafts"></div>
       <ul class="feed articles enter" id="articles">${loading('li')}</ul>
       <button class="btn wide" id="more" hidden>${tr('Show older articles')}</button>`;
-    decode($('h1', main));
+    if (!tag) decode($('h1', main));
     let max = PAGE;
     let stop = () => {};
     const load = () => {
       stop();
-      stop = store.watchBlog(max, (items, hasMore) => {
-        paint($('#articles'), items.map((a) => `<li class="card article-card">${cover(a)}<div>
+      const show = (items, hasMore) => {
+        paint($('#articles'), items.map((a) => `<li class="card article-card">${cover(a)}<div>${partOf(a)}
           <h2><a href="#/blog/${esc(a.id)}">${esc(a.title)}</a></h2>
-          ${a.summary ? `<p class="excerpt">${esc(a.summary)}</p>` : ''}${byline(a)}</div></li>`).join('')
+          ${a.summary ? `<p class="excerpt">${esc(a.summary)}</p>` : ''}${byline(a)}${tags(a)}</div></li>`).join('')
           || `<li class="empty">${tr('No articles yet.')}</li>`);
         $('#more').hidden = !hasMore;
-      }, (e) => { $('#articles').innerHTML = `<li class="empty">${esc(problem(e))}</li>`; });
+      };
+      const oops = (e) => { if ($('#articles')) $('#articles').innerHTML = `<li class="empty">${esc(problem(e))}</li>`; };
+      if (tag) store.articlesWith('tags', tag).then((items) => { if ($('#articles')) show(items, false); }, oops);
+      else stop = store.watchBlog(max, show, oops);
     };
     $('#more').onclick = () => { max += PAGE; load(); };
     load();
@@ -54,11 +60,43 @@ export function createBlog(ui) {
     if (!stillHere()) return;
     if (!a) { main.innerHTML = `<p class="empty">${tr('This article does not exist or was deleted.')} <a href="#/blog">${tr('Back to the blog')}</a></p>`; return; }
     main.innerHTML = `<article class="article"><p><a href="#/blog">${tr('Back to the blog')}</a></p>
-      <h1>${esc(a.title)}</h1>${byline(a)}${cover(a)}<div class="text prose">${markdown(a.body)}</div>
-      <div class="row"><button class="btn" data-act="share">${tr('Copy link')}</button>
-      ${ui.me?.isAdmin ? `<a class="btn" href="#/write/${esc(a.id)}">${tr('Edit')}</a><button class="link" data-act="delete-article" data-id="${esc(a.id)}">${tr('Delete')}</button>` : ''}</div></article>`;
+      ${partOf(a)}<h1>${esc(a.title)}</h1>${byline(a)}${tags(a)}${cover(a)}<div class="text prose">${markdown(a.body)}</div>
+      <nav id="series"></nav>
+      <div class="row"><span id="like"></span>${ui.saveButton('b', a.id, a.title)}<button class="link" data-act="share">${tr('Copy link')}</button>
+      ${ui.me?.isAdmin ? `<a class="btn" href="#/write/${esc(a.id)}">${tr('Edit')}</a><button class="link" data-act="delete-article" data-id="${esc(a.id)}">${tr('Delete')}</button>` : ''}</div>
+      <section id="comments" aria-label="${tr('Comments')}"></section>
+      <form data-form="article-comment" class="reply"><label>${tr('Your comment')}<textarea name="body" rows="3" required maxlength="3000"></textarea></label><p class="error" role="alert"></p><button type="submit" class="btn primary">${tr('Send')}</button></form></article>`;
     ui.setTitle(a.title);
     decode($('h1', main));
+    let comments = [];
+    const draw = () => {
+      const liked = !!ui.me && (a.helpful || []).includes(ui.me.uid);
+      const n = (a.helpful || []).length;
+      paint($('#like'), `<button class="btn like" id="like-button" aria-pressed="${liked}"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 21C5 15 3 12 3 8.5A4.5 4.5 0 0 1 12 6a4.5 4.5 0 0 1 9 2.5C21 12 19 15 12 21z" fill="${liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.8"/></svg> ${tr('Like')}${n ? ` <b>${n}</b>` : ''}</button>`);
+      $('#like-button').onclick = (e) => ui.needMember(async () => {
+        const on = !(a.helpful || []).includes(ui.me.uid);
+        if (on) burst(e.currentTarget || $('#like-button'));
+        try {
+          await store.likeArticle(a.id, on);
+          a.helpful = [...(a.helpful || []).filter((u) => u !== ui.me.uid), ...(on ? [ui.me.uid] : [])];
+          if (stillHere()) draw();
+        } catch (err) { ui.toast(problem(err)); }
+      });
+      paint($('#comments'), `<h2>${comments.length ? tr(comments.length === 1 ? '{n} comment' : '{n} comments', { n: comments.length }) : tr('No comments yet')}</h2>${comments.map((c) => `<div class="comment"><p class="meta">${ui.person(c)} <time>${ago(c.createdAt)}</time></p><div class="text">${rich(c.body)}</div><div class="row">
+        ${ui.me && (c.uid === ui.me.uid || ui.me.isAdmin) ? `<button class="link" data-act="delete-article-comment" data-id="${esc(a.id)}" data-cid="${esc(c.id)}">${tr('Delete')}</button>` : ''}
+        ${ui.me?.uid === c.uid ? '' : `<button class="link" data-act="report" data-where="blog" data-post="${esc(a.id)}" data-cid="${esc(c.id)}">${tr('Report')}</button>`}</div></div>`).join('')}`);
+    };
+    draw();
+    ui.onLeave(store.watchArticleComments(a.id, (list2) => { comments = list2; draw(); }, (e) => console.info('Comments are off:', e.code)));
+    ui.setRedraw(draw, ui.me?.isAdmin);
+    comment = (body) => store.addArticleComment(a.id, body).catch((e) => { throw ui.friendly(problem(e)); });
+    if (a.series) {
+      store.articlesWith('series', a.series).then((all) => {
+        if (!stillHere() || all.length < 2) return;
+        all.sort((x, y) => (x.part || 1) - (y.part || 1));
+        $('#series').innerHTML = `<h2>${tr('More in this series')}</h2><ol>${all.map((x) => `<li value="${x.part || 1}">${x.id === a.id ? `<b aria-current="page">${esc(x.title)}</b>` : `<a href="#/blog/${esc(x.id)}">${esc(x.title)}</a>`}</li>`).join('')}</ol>`;
+      }, console.info);
+    }
   }
 
   // What is being typed is kept in this browser, so a refresh never loses it.
@@ -66,7 +104,8 @@ export function createBlog(ui) {
     if (!ui.me?.isAdmin) { main.innerHTML = `<p class="empty">${tr('Only admins can write articles.')}</p>`; return false; }
     main.innerHTML = loading('p');
     const key = `tcc-write-${id || draftId || 'new'}`;
-    const blank = { title: '', summary: '', cover: '', body: '' };
+    const blank = { title: '', summary: '', cover: '', body: '', tags: '', series: '', part: '1' };
+    const flat = (x) => ({ ...x, tags: Array.isArray(x.tags) ? x.tags.join(', ') : x.tags || '', part: String(x.part || 1) });
     let saved = blank;
     try {
       if (id) saved = await store.getArticle(id);
@@ -79,7 +118,7 @@ export function createBlog(ui) {
     if (!saved) { main.innerHTML = `<p class="empty">${tr('This article does not exist or was deleted.')} <a href="#/blog">${tr('Back to the blog')}</a></p>`; return false; }
     let kept = null;
     try { kept = JSON.parse(localStorage[key]); } catch { /* nothing was kept */ }
-    const a = { ...blank, ...(kept || saved) };
+    const a = { ...blank, ...flat(kept || saved) };
     const tool = (act, name, label) => `<button type="button" data-mark="${act}" aria-label="${name}" title="${name}">${label}</button>`;
     main.innerHTML = `<h1>${id ? tr('Edit article') : tr('Write an article')}</h1>
       ${kept ? `<div class="alerts"><p>${tr('Your unsaved changes were restored.')}</p><button class="btn" type="button" id="discard">${tr('Discard them')}</button></div>` : ''}
@@ -87,6 +126,8 @@ export function createBlog(ui) {
         <label>${tr('Title')}<input name="title" required minlength="3" maxlength="140" value="${esc(a.title)}"></label>
         <label>${tr('Short summary')}<textarea name="summary" rows="2" maxlength="300">${esc(a.summary)}</textarea></label>
         <label>${tr('Cover image link (optional)')}<input type="url" name="cover" maxlength="500" placeholder="https://" value="${esc(a.cover)}"></label>
+        <label>${tr('Tags, separated by commas (optional)')}<input name="tags" maxlength="120" placeholder="nmap, kali" value="${esc(a.tags)}"></label>
+        <div class="pair"><label>${tr('Series name (optional)')}<input name="series" maxlength="80" value="${esc(a.series)}"></label><label>${tr('Part number')}<input type="number" name="part" min="1" max="99" value="${esc(a.part)}"></label></div>
         <div class="tools" role="toolbar" aria-label="${tr('Formatting')}">
           ${tool('bold', tr('Bold'), '<b>B</b>')}${tool('heading', tr('Heading'), 'H')}${tool('list', tr('List'), '•')}${tool('quote', tr('Quote'), '”')}${tool('code', tr('Code'), '&lt;/&gt;')}${tool('link', tr('Link'), '↗')}${tool('image', tr('Image'), '▣')}
           <button type="button" class="preview-toggle" id="preview-toggle" aria-pressed="false">${tr('Preview')}</button></div>
@@ -101,9 +142,12 @@ export function createBlog(ui) {
     const form = $('form', main);
     const area = form.elements.body;
     const fields = () => {
-      const f = Object.fromEntries(['title', 'summary', 'cover', 'body'].map((n) => [n, form.elements[n].value.trim()]));
+      const f = Object.fromEntries(['title', 'summary', 'cover', 'body', 'series'].map((n) => [n, form.elements[n].value.trim()]));
       if (f.cover && !safeUrl(f.cover).startsWith('https:')) throw ui.friendly(tr('The image link must start with https://'));
       f.cover = f.cover && safeUrl(f.cover);
+      f.series = f.series.replace(/\s+/g, ' ');
+      f.part = Math.min(99, Math.max(1, parseInt(form.elements.part.value, 10) || 1));
+      f.tags = [...new Set(form.elements.tags.value.split(',').map((t) => t.trim().replace(/^#/, '').toLowerCase().slice(0, 24)).filter(Boolean))].slice(0, 5);
       return f;
     };
     const keep = () => { localStorage[key] = JSON.stringify(Object.fromEntries(Object.keys(blank).map((n) => [n, form.elements[n].value]))); };
@@ -158,10 +202,13 @@ export function createBlog(ui) {
     return true;
   }
   let publish = null;
+  let comment = null;
 
   return {
     list, article, write,
     submit: () => publish(),
+    comment: (body) => comment(body),
+    removeComment: (id, cid) => ui.confirmDialog(tr('Delete this comment?'), tr('It will disappear for everyone.'), tr('Delete comment'), () => store.deleteArticleComment(id, cid)),
     remove: (id) => ui.confirmDialog(tr('Delete this article?'), tr('It will disappear for everyone.'), tr('Delete article'), async () => { await store.deleteArticle(id); location.hash = '#/blog'; }),
   };
 }

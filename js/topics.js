@@ -13,6 +13,7 @@ export const TYPES = [
   { id: 'question', name: 'Question', plural: 'Questions', hint: 'Ask for help with something you are learning' },
   { id: 'resource', name: 'Resource', plural: 'Resources', hint: 'Share a video, article or tip that helped you' },
   { id: 'progress', name: 'Progress', plural: 'Progress', hint: 'Say what you learned or finished today' },
+  { id: 'poll', name: 'Poll', plural: 'Polls', hint: 'Ask everyone to choose between a few options' },
 ];
 
 export const REPORT_REASONS = ['Not about learning', 'Spam or selling', 'Rude or harassing', 'Illegal or unsafe hacking', 'Shares private information'];

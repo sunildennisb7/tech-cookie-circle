@@ -5,12 +5,18 @@ import { readFileSync } from 'node:fs';
 import TEXT from '../js/translations.js';
 import { TOPICS, TYPES, REPORT_REASONS, RULES } from '../js/topics.js';
 import { LABS, TRACKS } from '../js/labs.js';
+import { PATHS } from '../js/paths.js';
+import { BADGES } from '../js/badges.js';
+import { QUESTIONS } from '../js/questions.js';
 import { MESSAGES } from '../js/messages.js';
 
-const code = ['app', 'format', 'blog', 'lab'].map((f) => readFileSync(`js/${f}.js`, 'utf8')).join('\n');
+const code = ['app', 'format', 'blog', 'lab', 'learn', 'state', 'certificate'].map((f) => readFileSync(`js/${f}.js`, 'utf8')).join('\n');
 const used = new Set([
   ...[...code.matchAll(/\btr\(([^)]*?)[,)]/g)].flatMap((m) => [...m[1].matchAll(/'((?:[^'\\]|\\.)+)'/g)].map((x) => x[1])),
   ...[...code.matchAll(/\btr\(\s*'((?:[^'\\]|\\.)+)'/g)].map((m) => m[1]),
+  ...PATHS.flatMap((p) => [p.title, p.about, ...p.steps.map((s) => s.title).filter(Boolean)]), ...BADGES.flatMap((b) => [b.name, b.how]),
+  // Options written as `code` or as a number stay as they are.
+  ...QUESTIONS.flatMap((q) => [q.q, q.why, ...q.options.filter((o) => !/^(`.*`|\d+)$/.test(o))]), 'Learn', 'Lab', 'Quiz', 'Video',
   ...TRACKS, ...LABS.flatMap((l) => [l.title, l.learn, l.task, l.hint, l.defend, l.level]), 'Sections',
   ...TOPICS.map((t) => t.name), ...TYPES.flatMap((t) => [t.name, t.plural, t.hint]),
   ...REPORT_REASONS, ...RULES, ...Object.values(MESSAGES), 'Everything',
@@ -32,6 +38,6 @@ test('each has three languages, the right letters and the same placeholders', ()
     assert(!/[^\u0000-\u024F\u2000-\u206F]/.test(latin), `Tinglish letters: ${key}`);
     assert(/[\u0C00-\u0C7F]/.test(telugu) && !/[\u0900-\u0963]/.test(telugu), `Telugu letters: ${key}`);
     assert(/[\u0900-\u097F]/.test(hindi) && !/[\u0C00-\u0C7F]/.test(hindi), `Hindi letters: ${key}`);
-    for (const t of list) { assert.equal(marks(t), marks(key), key); assert(!/[<>"]/.test(t), key); }
+    for (const t of list) { assert.equal(marks(t), marks(key), key); assert(!/[<>]/.test(t), key); if (!key.includes('`')) assert(!t.includes('"'), key); }
   }
 });

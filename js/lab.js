@@ -32,12 +32,14 @@ export function createLab(ui) {
       done = all;
       localStorage[KEY] = JSON.stringify([...done]);
       refresh();
+      ui.progress();
     } catch (e) { console.info('Lab progress stays on this device:', e.code); }
   }
   function finish(id) {
     done.add(id);
     localStorage[KEY] = JSON.stringify([...done]);
     if (owner) store.saveLabDone([...done]).catch((e) => console.info('Lab progress stays on this device:', e.code));
+    ui.progress();
   }
   const refresh = () => { if ($('#lab-list')) list(); };
 
@@ -55,11 +57,12 @@ export function createLab(ui) {
     if (solved === LABS.length) $('.lab-progress strong').textContent = tr('You solved every lab. Share it in the community!');
   }
 
-  function open(id) {
+  function open(id, from = '') {
     const at = LABS.findIndex((l) => l.id === id);
     const lab = LABS[at];
     const next = LABS[at + 1];
-    main.innerHTML = `<p><a href="#/lab">${tr('Back to all labs')}</a></p>
+    const back = from ? `<a href="#/learn/${from}">${tr('Back to {path}', { path: ui.pathTitle(from) })}</a>` : `<a href="#/lab">${tr('Back to all labs')}</a>`;
+    main.innerHTML = `<p>${back}</p>
       <h1>${tr(lab.title)}</h1>
       <div class="lab"><div class="brief">
         <h2>${tr('What you will learn')}</h2><p>${esc(tr(lab.learn))}</p>
@@ -76,7 +79,7 @@ export function createLab(ui) {
     const after = () => {
       if (!done.has(id)) return;
       $('#after').innerHTML = `<div class="defend"><p class="solved">${tr('Solved')}</p><h2>${tr('How to defend against this')}</h2><p>${esc(tr(lab.defend))}</p>
-        <a class="btn" href="${next ? `#/lab/${next.id}` : '#/lab'}">${next ? tr('Next lab') : tr('Back to all labs')}</a></div>`;
+        ${from ? back.replace('<a', '<a class="btn primary"') : `<a class="btn" href="${next ? `#/lab/${next.id}` : '#/lab'}">${next ? tr('Next lab') : tr('Back to all labs')}</a>`}</div>`;
     };
     after();
     check = async (value, form) => {
@@ -93,7 +96,7 @@ export function createLab(ui) {
 
   const BENCHES = {
     terminal(box, lab) {
-      let shell = createShell(lab.files);
+      let shell = createShell(lab.files, lab);
       const history = [];
       let back = 0;
       box.innerHTML = `<div class="bench-head"><span>${tr('Practice terminal')}</span><button type="button" class="link" id="again">${tr('Start again')}</button></div>
@@ -146,7 +149,7 @@ export function createLab(ui) {
         if (k === 'Tab') complete(); else if (k === '↑') older(1); else line.setRangeText(k, line.selectionStart, line.selectionEnd, 'end');
       });
       screen.addEventListener('click', () => { if (!String(getSelection())) line.focus(); });
-      $('#again').onclick = () => { shell = createShell(lab.files); screen.textContent = ''; ready(); line.focus(); };
+      $('#again').onclick = () => { shell = createShell(lab.files, lab); screen.textContent = ''; ready(); line.focus(); };
       ready();
       if (matchMedia('(hover: hover)').matches) line.focus({ preventScroll: true });
     },
@@ -188,6 +191,65 @@ export function createLab(ui) {
       load();
     },
 
+    bill(box, lab) {
+      const bills = { 101: ['admin', flagOf(lab.id)], 102: ['Ravi', '3 butter cookies'], 103: ['Meena', '1 birthday cake'], 104: ['You', '2 chocolate cookies'] };
+      box.innerHTML = `<div class="bench-head"><span>${tr('Practice website')}</span></div>
+        <form class="address raw" id="address"><input id="url" value="https://cookie.shop/bill?id=104" aria-label="${tr('Web address')}" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn">${tr('Go')}</button></form>
+        <div class="site raw" id="site" role="status"></div>`;
+      const load = () => {
+        const id = $('#url').value.trim().match(/^(?:https?:\/\/)?cookie\.shop\/bill\?id=(\d+)$/)?.[1];
+        const bill = bills[id];
+        $('#site').innerHTML = bill ? `<b>Bill ${id}</b><p>Customer: ${bill[0]}</p><p${id === '101' ? ' class="found"' : ''}>${esc(bill[1])}</p>` : '<b>404</b><p>Nothing here.</p>';
+      };
+      $('#address').addEventListener('submit', (e) => { e.preventDefault(); e.stopPropagation(); load(); });
+      load();
+    },
+
+    source(box, lab) {
+      box.innerHTML = `<div class="bench-head"><span>${tr('Practice website')}</span><button type="button" class="link" id="view-source" aria-expanded="false">${tr('View page source')}</button></div>
+        <form class="site raw" id="site"><b>Cookie Vault</b><label>Password<input id="p" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="btn">Open vault</button><p id="site-says" role="status"></p></form>
+        <pre class="raw" id="source" hidden><code></code></pre>`;
+      $('#source code').textContent = `<form onsubmit="return check()">\n  <input id="password">\n  <button>Open vault</button>\n</form>\n\n<script>\n  // TODO: move this to the server\n  function check() {\n    if (password.value === "${lab.command}") {\n      openVault();\n    }\n    return false;\n  }\n</script>`;
+      $('#view-source').onclick = (e) => { const s = $('#source'); s.hidden = !s.hidden; e.target.setAttribute('aria-expanded', !s.hidden); };
+      $('#site').addEventListener('submit', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const right = $('#p').value.trim() === lab.command;
+        $('#site-says').textContent = right ? `Vault open! ${flagOf(lab.id)}` : 'Wrong password.';
+        $('#site-says').className = right ? 'found' : '';
+      });
+    },
+
+    ping(box, lab) {
+      box.innerHTML = `<div class="bench-head"><span>${tr('Practice website')}</span></div>
+        <form class="site raw" id="site"><b>Ping tool</b><label>Address<input id="host" placeholder="127.0.0.1" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="btn">Ping</button></form>
+        <p class="bench-label">${tr('What the server runs and answers')}</p><div class="screen raw" id="screen" role="log" tabindex="0"></div>`;
+      $('#site').addEventListener('submit', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const typed = $('#host').value.trim();
+        const [host, ...more] = typed.split(/;|&&|\|\||[|&]/);
+        const shell = createShell(lab.files);
+        const out = [/^[\w.-]+$/.test(host.trim()) ? `PING ${host.trim()}: 64 bytes, time=0.04 ms` : 'ping: bad address', ...more.map((c) => shell.exec(c).out)].join('\n');
+        $('#screen').innerHTML = `<div class="typed">$ ping -c 1 ${esc(typed)}</div><div class="${out.includes('TCC{') ? 'found' : ''}">${esc(out)}</div>`;
+      });
+    },
+
+    mail(box, lab) {
+      const parts = [['from', 'From: Cookie Bank <security@cookie-bank-login.com>', 1], ['date', 'Tue 29 Dec, 09:14', 0], ['logo', 'COOKIE BANK', 0], ['hello', 'Dear customer,', 1], ['what', 'We updated our app this month.', 0], ['hurry', 'Your account will be closed in 2 hours unless you confirm your password.', 1], ['button', 'Confirm now → http://cookie-bank.example.verify-me.net', 1], ['bye', 'Cookie Bank, Hyderabad', 0]];
+      box.innerHTML = `<div class="bench-head"><span>${tr('Practice email')}</span></div>
+        <div class="site raw mail" id="site">${parts.map(([id, text]) => `<button type="button" class="part ${id}" data-part="${id}" aria-pressed="false">${esc(text)}</button>`).join('')}</div>
+        <div class="row"><button type="button" class="btn" id="mail-check">${tr('Check my choices')}</button></div><p id="mail-says" role="status"></p>`;
+      $('#site').addEventListener('click', (e) => { const b = e.target.closest('.part'); if (b) b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); });
+      $('#mail-check').onclick = () => {
+        const chosen = parts.filter(([id]) => $(`[data-part=${id}]`, box).getAttribute('aria-pressed') === 'true');
+        const right = chosen.filter((p) => p[2]).length;
+        const all = right === 4 && chosen.length === 4;
+        $('#mail-says').className = all ? 'found' : '';
+        $('#mail-says').textContent = all ? flagOf(lab.id) : tr('{n} of the 4 warning signs found, and {m} wrong choices.', { n: right, m: chosen.length - right });
+      };
+    },
+
     search(box, lab) {
       box.innerHTML = `<div class="bench-head"><span>${tr('Practice website')}</span></div>
         <form class="site raw" id="site"><b>Cookie Search</b><label>Search<input id="find" autocomplete="off" autocapitalize="off" spellcheck="false"></label><button class="btn">Search</button></form>
@@ -209,5 +271,5 @@ export function createLab(ui) {
     },
   };
 
-  return { list, open, follow, has: (id) => LABS.some((l) => l.id === id), submit: (form, f) => check(f.flag, form) };
+  return { list, open, done: () => done, follow, has: (id) => LABS.some((l) => l.id === id), submit: (form, f) => check(f.flag, form) };
 }

@@ -6,6 +6,9 @@ import { LANGUAGES, language, setLanguage, tr } from './i18n.js';
 import { esc, safeUrl, youtubeId, rich, plain, ago } from './format.js';
 import { createBlog } from './blog.js';
 import { createLab } from './lab.js';
+import { createLearn } from './learn.js';
+import { createState } from './state.js';
+import { BADGES } from './badges.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const main = $('#main');
@@ -142,20 +145,21 @@ $('#language').addEventListener('change', (e) => {
 
 const SECTIONS = [
   { id: 'community', href: '#/', name: 'Community', icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5' },
-  { id: 'blog', href: '#/blog', name: 'Blog', icon: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3' },
+  { id: 'learn', href: '#/learn', name: 'Learn', icon: 'M3 9l9-5 9 5-9 5zM7 11.500v5c3 2.500 7 2.500 10 0v-5' },
   { id: 'lab', href: '#/lab', name: 'Lab', icon: 'M3 4h18v16H3zM7 9l3 3-3 3M12 15h5' },
+  { id: 'blog', href: '#/blog', name: 'Blog', icon: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3' },
 ];
-const sectionOf = (page) => (['blog', 'write'].includes(page) ? 'blog' : page === 'lab' ? 'lab' : ['', 'topic', 'post'].includes(page) ? 'community' : '');
+const sectionOf = (page) => (['blog', 'write'].includes(page) ? 'blog' : ['lab', 'learn'].includes(page) ? page : ['', 'topic', 'post', 'following'].includes(page) ? 'community' : '');
 const icon = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 function frame() {
   const { page, id } = route();
-  const here = page === '' ? '' : page === 'topic' ? id : null;
+  const here = page === '' ? '' : page === 'topic' ? id : page === 'following' ? page : null;
   const item = (href, name, color, key) => `<a href="${href}"${here === key ? ' aria-current="page"' : ''} style="--c:${color}" data-topic="${key}">${esc(name)}</a>`;
-  $('#topics').innerHTML = item('#/', tr('All topics'), 'var(--ink)', '') + TOPICS.map((t) => item(`#/topic/${t.id}`, tr(t.name), t.color, t.id)).join('');
+  $('#topics').innerHTML = item('#/', tr('All topics'), 'var(--ink)', '') + (state.data.topics.length ? item('#/following', tr('My topics'), 'var(--lime)', 'following') : '') + TOPICS.map((t) => item(`#/topic/${t.id}`, tr(t.name), t.color, t.id)).join('');
 
   const section = sectionOf(page);
-  $('.layout').classList.toggle('solo', section === 'blog' || section === 'lab');
+  $('.layout').classList.toggle('solo', ['blog', 'lab', 'learn'].includes(section));
   const go = (s) => `<a href="${s.href}"${s.id === section ? ' aria-current="page"' : ''}>`;
   $('#sections').innerHTML = SECTIONS.map((s) => `${go(s)}${tr(s.name)}</a>`).join('');
 
@@ -164,7 +168,7 @@ function frame() {
     : `<button class="btn primary" data-act="join">${me ? tr('Finish joining') : tr('Join')}</button>`;
 
   const tabs = SECTIONS.map((s) => `${go(s)}${icon(s.icon)}<span>${tr(s.name)}</span></a>`);
-  $('#tabbar').innerHTML = `${tabs[0]}${tabs[1]}<button data-act="compose" aria-label="${tr('New post')}">${icon('M12 5v14M5 12h14')}</button>${tabs[2]}<a href="#/me"${page === 'me' ? ' aria-current="page"' : ''}>${icon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-5 4-6 8-6s8 1 8 6')}<span>${tr('Profile')}</span></a>`;
+  $('#tabbar').innerHTML = `${tabs[0]}${tabs[1]}<button data-act="compose" aria-label="${tr('New post')}">${icon('M12 5v14M5 12h14')}</button>${tabs[2]}${tabs[3]}`;
 
   $('#side').innerHTML = `
     <section><h2>${tr('House rules')}</h2><ol>${RULES.map((r) => `<li>${esc(tr(r))}</li>`).join('')}</ol></section>
@@ -233,6 +237,8 @@ function followInbox() {
     const fresh = known ? items.filter((n) => !n.seen && !known.has(n.id)) : [];
     known = new Set([...(known || []), ...items.map((n) => n.id)]);
     inbox = { items, ready: true, off: false };
+    const best = items.filter((n) => n.kind === 'answer' && !state.data.best.includes(n.id)).map((n) => n.id);
+    if (best.length) state.update((d) => { d.best = [...d.best, ...best].slice(-100); });
     for (const n of fresh) {
       if (document.hidden) deviceAlert(n).catch(console.error);
       else if (current?.id !== n.postId) toast(inboxText(n));
@@ -299,7 +305,7 @@ async function loadCookie() {
   }
 }
 // Pointing at a topic raises its chips on the 3D cookie.
-for (const type of ['pointerover', 'focusin']) $('#topics').addEventListener(type, (e) => cookie?.highlight(e.target.closest('a')?.dataset.topic || null));
+for (const type of ['pointerover', 'focusin']) $('#topics').addEventListener(type, (e) => cookie?.highlight(TOPICS.find((t) => t.id === e.target.closest('a')?.dataset.topic)?.id || null));
 for (const type of ['pointerleave', 'focusout']) $('#topics').addEventListener(type, () => cookie?.highlight(null));
 
 // Cards lean towards the pointer, and their edge lights up beneath it.
@@ -326,6 +332,12 @@ document.addEventListener('pointerdown', (e) => {
 const cube = '<span class="cube" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span>';
 function loading(tag, text = tr('Loading…')) { return `<${tag} class="loading">${cube}${text}</${tag}>`; }
 
+const saveButton = (kind, id, title) => {
+  const on = state.isSaved(id);
+  return `<button class="link save" id="save-${esc(id)}" data-act="save" data-kind="${kind}" data-id="${esc(id)}" data-title="${esc(title)}" aria-pressed="${on}">${on ? tr('Saved for later') : tr('Save for later')}</button>`;
+};
+const voteCount = (p) => Object.keys(p.votes || {}).length;
+
 const person = (x) => `<a href="#/user/${encodeURIComponent(x.uid)}">${esc(x.name)}</a>${teachers.has(x.uid) ? ` <span class="teacher">${tr('Teacher')}</span>` : ''}`;
 const meta = (p) => `<p class="meta"><a class="topic" href="#/topic/${esc(p.topic)}">${esc(tr(topicOf(p.topic).name))}</a> ${person(p)} <time>${ago(p.createdAt)}</time></p>`;
 // Votes are stored as two lists of people: `helpful` (up) and `down`.
@@ -344,11 +356,11 @@ const replies = (p) => {
 const card = (p) => {
   const text = plain(p.body);
   return `<li class="card" style="--c:${topicOf(p.topic).color}">
-    <p class="kind">${tr(typeOf(p.type).name)}${p.answerId ? ` <span class="solved">${tr('Answered')}</span>` : ''}</p>
+    <p class="kind">${tr(typeOf(p.type).name)}${p.answerId ? ` <span class="solved">${tr('Answered')}</span>` : ''}${p.type === 'poll' ? ` · ${tr(voteCount(p) === 1 ? '{n} vote' : '{n} votes', { n: voteCount(p) })}` : ''}</p>
     <h2><a href="#/post/${esc(p.id)}">${esc(p.title)}</a></h2>
     ${text ? `<p class="excerpt">${esc(text.slice(0, 220))}${text.length > 220 ? '…' : ''}</p>` : ''}
     ${meta(p)}
-    <div class="row">${votes(p)}<a class="replies" href="#/post/${esc(p.id)}">${replies(p)}</a></div>
+    <div class="row">${votes(p)}<a class="replies" href="#/post/${esc(p.id)}">${replies(p)}</a>${saveButton('p', p.id, p.title)}</div>
   </li>`;
 };
 
@@ -368,21 +380,41 @@ const TOP_SIZE = 100;
 const heat = (p) => Math.sign(score(p)) * Math.log10(Math.max(1, Math.abs(score(p)) + p.commentCount)) + p.createdAt / 45000000;
 const ORDER = { hot: (a, b) => heat(b) - heat(a), new: (a, b) => b.createdAt - a.createdAt, top: (a, b) => score(b) - score(a) || b.createdAt - a.createdAt };
 
-function feedPage(topic, params) {
+// Follows several topics at once and mixes their posts.
+function watchTopics(topics, max, cb, onError) {
+  const got = new Map();
+  const each = Math.ceil(max / 2);
+  const all = topics.map((t) => store.watchFeed({ feed: t, max: each }, (posts, more) => {
+    got.set(t, { posts, more });
+    if (got.size === topics.length) cb([...got.values()].flatMap((x) => x.posts), [...got.values()].some((x) => x.more));
+  }, onError));
+  return () => all.forEach((f) => f());
+}
+
+function feedPage(topic, params, mine = false) {
   const type = params.get('type') || '';
   const q = (params.get('q') || '').trim().toLowerCase();
   const sort = SORTS.some((s) => s.id === params.get('sort')) ? params.get('sort') : 'hot';
   const t = topic && topicOf(topic);
-  const base = topic ? `#/topic/${topic}` : '#/';
+  const base = topic ? `#/topic/${topic}` : mine ? '#/following' : '#/';
+  const following = () => state.data.topics.includes(topic);
+  const followText = () => (following() ? tr('Following') : tr('Follow this topic'));
   const link = (type2, sort2) => { const s = new URLSearchParams({ ...(type2 && { type: type2 }), ...(sort2 !== 'hot' && { sort: sort2 }) }).toString(); return base + (s && `?${s}`); };
   main.innerHTML = `
-    ${q ? `<h1>${tr('Results for “{q}”', { q: esc(q) })}</h1>` : t ? `<h1 class="topic-title" style="--c:${t.color}">${cube}<span>${esc(tr(t.name))}</span></h1>` : ''}
+    ${q ? `<h1>${tr('Results for “{q}”', { q: esc(q) })}</h1>` : t ? `<h1 class="topic-title" style="--c:${t.color}">${cube}<span>${esc(tr(t.name))}</span></h1><button class="btn follow" id="follow" aria-pressed="${following()}">${followText()}</button>` : mine ? `<h1>${tr('My topics')}</h1>` : learn.strip()}
     ${q ? `<p class="quiet">${tr('Looking through the latest {n} posts.', { n: SEARCH_SIZE })} <a href="#/">${tr('Clear search')}</a></p>`
       : `<div class="filters">${[{ id: '', plural: 'Everything' }, ...TYPES].map((x) => `<a href="${link(x.id, sort)}"${x.id === type ? ' aria-current="true"' : ''}>${tr(x.plural)}</a>`).join('')}</div>
       <div class="sorts" role="group" aria-label="${tr('Sort posts')}">${SORTS.map((s) => `<a href="${link(type, s.id)}"${s.id === sort ? ' aria-current="true"' : ''}>${tr(s.name)}</a>`).join('')}
         ${sort === 'top' ? `<span class="quiet">${tr('From the newest {n} posts', { n: TOP_SIZE })}</span>` : ''}</div>`}
     <ul class="feed" id="feed">${loading('li', tr('Loading posts…'))}</ul>
     <button class="btn wide" id="more" hidden>${tr('Show older posts')}</button>`;
+  if (t && !q) $('#follow').onclick = (e) => needMember(() => {
+    if (!following()) burst(e.target);
+    state.update((d) => { d.topics = following() ? d.topics.filter((x) => x !== topic) : [...d.topics, topic]; });
+    $('#follow').textContent = followText();
+    $('#follow').setAttribute('aria-pressed', following());
+  });
+  if (mine && !state.data.topics.length) { $('#feed').innerHTML = `<li class="empty">${tr('You do not follow any topics yet. Open a topic and choose Follow this topic.')}</li>`; return; }
   const list = $('#feed');
   const more = $('#more');
   decode($('h1 > span:not(.cube)', main) || $('h1', main));
@@ -393,7 +425,8 @@ function feedPage(topic, params) {
   const load = () => {
     stop();
     order = null;
-    stop = store.watchFeed({ feed: topic || type, max }, (posts, hasMore) => {
+    const watch = mine ? (cb, fail) => watchTopics(state.data.topics, max, cb, fail) : (cb, fail) => store.watchFeed({ feed: topic || type, max }, cb, fail);
+    stop = watch((posts, hasMore) => {
       // With both a topic and a type chosen, the type is filtered here.
       const shown = posts.filter((p) => (!type || p.type === type)
         && (!q || `${p.title} ${p.body} ${p.name} ${topicOf(p.topic).name} ${tr(topicOf(p.topic).name)}`.toLowerCase().includes(q)));
@@ -479,7 +512,7 @@ function postPage(id) {
     box.style.setProperty('--c', topicOf(p.topic).color);
     if (!$('#post-body')) {
       box.innerHTML = `<p class="kind">${tr(typeOf(p.type).name)}</p><h1>${esc(p.title)}</h1>${meta(p)}
-        <div class="text" id="post-body">${rich(p.body)}</div><div id="post-link"></div><div class="row" id="post-actions"></div>`;
+        <div class="text" id="post-body">${rich(p.body)}</div><div id="poll"></div><div id="post-link"></div><div class="row" id="post-actions"></div>`;
       setTitle(p.title);
       decode($('h1', box));
     }
@@ -488,7 +521,16 @@ function postPage(id) {
       $('#post-link').innerHTML = (vid ? `<iframe src="https://www.youtube-nocookie.com/embed/${vid}" title="${tr('Video')}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen"></iframe>` : '')
         + `<p><a class="out" href="${esc(url)}" target="_blank" rel="noopener nofollow ugc">${tr('Open {site}', { site: esc(new URL(url).hostname) })}</a></p>`;
     }
-    paint($('#post-actions'), `${votes(p)}<button class="link" data-act="share">${tr('Copy link')}</button>
+    if (p.type === 'poll') {
+      const total = voteCount(p);
+      const mine = me ? p.votes[me.uid] : undefined;
+      paint($('#poll'), `<div class="poll">${p.options.map((o, i) => {
+        const n = Object.values(p.votes).filter((v) => v === i).length;
+        const share = total ? Math.round((n / total) * 100) : 0;
+        return `<button class="option" id="option-${i}" data-act="pick" data-i="${i}" aria-pressed="${mine === i}"><i style="width:${mine === undefined ? 0 : share}%"></i><span>${esc(o)}</span>${mine === undefined ? '' : `<b>${share}%</b>`}</button>`;
+      }).join('')}<p class="quiet">${tr(total === 1 ? '{n} vote' : '{n} votes', { n: total })}${mine === undefined ? ` · ${tr('Vote to see the results.')}` : ''}</p></div>`);
+    }
+    paint($('#post-actions'), `${votes(p)}${saveButton('p', p.id, p.title)}<button class="link" data-act="share">${tr('Copy link')}</button>
       ${isMine(p) || me?.isAdmin ? `<button class="link" data-act="delete-post">${tr('Delete')}</button>` : ''}
       ${isMine(p) ? '' : `<button class="link" data-act="report">${tr('Report')}</button>`}`);
     $('#reply-label').textContent = p.type === 'question' ? tr('Your answer') : tr('Your reply');
@@ -519,17 +561,28 @@ function postPage(id) {
 async function userPage(uid) {
   const mine = me && uid === me.uid;
   const turn = viewNumber;
-  const [profile, posts] = await Promise.all([mine ? me : store.getProfile(uid), store.userPosts(uid)]);
+  const [profile, posts, shown] = await Promise.all([mine ? me : store.getProfile(uid), store.userPosts(uid), mine ? [] : store.getBadges(uid).catch(() => [])]);
   if (turn !== viewNumber) return;
   if (!profile) { main.innerHTML = `<p class="empty">${tr('This person was not found.')}</p>`; return; }
+  if (mine && posts.some((p) => score(p) >= 10) && !state.data.made.includes('popular')) state.update((d) => d.made.push('popular'));
+  if (mine && posts.length && !state.data.made.includes('post')) state.update((d) => d.made.push('post'));
+  const has = mine ? state.data.badges : shown;
+  const badges = BADGES.filter((b) => mine || has.includes(b.id)).map((b) => `<li class="badge${has.includes(b.id) ? '' : ' locked'}" style="--c:${b.color}"><i aria-hidden="true"></i><b>${tr(b.name)}</b>${mine && !has.includes(b.id) ? `<small>${tr(b.how)}</small>` : ''}</li>`).join('');
+  const paths = mine ? learn.finished() : '';
   const points = posts.reduce((n, p) => n + score(p), 0);
   main.innerHTML = `<h1>${esc(profile.name)}${teachers.has(uid) ? ` <span class="teacher">${tr('Teacher')}</span>` : ''}</h1>
     ${profile.bio ? `<p class="bio">${esc(profile.bio)}</p>` : ''}
     <p class="quiet">${tr('Posts: {n}', { n: posts.length })} · ${tr('Points: {n}', { n: points })}</p>
-    ${mine ? `<div class="row"><button class="btn" data-act="edit-profile">${tr('Edit profile')}</button><button class="btn" data-act="signout">${tr('Sign out')}</button></div>` : ''}
+    ${mine ? `<div class="row"><button class="btn" data-act="edit-profile">${tr('Edit profile')}</button><a class="btn" href="#/saved">${tr('Saved items')}</a><button class="btn" data-act="signout">${tr('Sign out')}</button></div>` : ''}
     ${me?.isAdmin && !mine ? `<div class="row"><button class="btn" data-act="ban" data-uid="${esc(uid)}" data-name="${esc(profile.name)}">${tr('Ban this person')}</button></div>` : ''}
     ${mine && me.isAdmin ? `<p><a href="#/reports">${tr('Review reports')}</a></p>` : ''}
-    <ul class="feed enter">${posts.map(card).join('') || `<li class="empty">${tr('No posts yet.')}</li>`}</ul>`;
+    ${badges ? `<h2>${tr('Badges')}</h2><ul class="badges">${badges}</ul>` : ''}
+    ${paths ? `<h2>${tr('Certificates')}</h2><ul class="plain">${paths}</ul>` : ''}
+    <h2>${tr('Posts')}</h2><ul class="feed enter">${posts.map(card).join('') || `<li class="empty">${tr('No posts yet.')}</li>`}</ul>`;
+}
+
+function savedPage() {
+  main.innerHTML = `<h1>${tr('Saved items')}</h1><p class="quiet">${tr('Only you can see this list.')}</p><ul class="plain">${state.data.saved.map((s) => `<li class="saved"><a class="note" href="#/${s.kind === 'b' ? 'blog' : 'post'}/${esc(s.id)}"><span>${s.kind === 'b' ? tr('Article') : tr('Post')}</span><b>${esc(s.title)}</b></a><button class="link" data-act="unsave" data-id="${esc(s.id)}">${tr('Remove')}</button></li>`).join('') || `<li class="empty">${tr('Nothing saved yet. Choose Save for later on any post or article.')}</li>`}</ul>`;
 }
 
 async function reportsPage() {
@@ -540,13 +593,30 @@ async function reportsPage() {
   main.innerHTML = `<h1>${tr('Reports')}</h1><ul class="feed">${reports.map((r) => `<li class="card">
       <p class="kind">${esc(tr(r.reason))}</p>
       ${r.target ? `<p class="excerpt">${esc((r.target.title ? r.target.title + '. ' : '') + plain(r.target.body)).slice(0, 400)}</p><p class="meta">${tr('Written by')} ${person(r.target)}</p>` : `<p class="excerpt">${tr('Already deleted.')}</p>`}
-      <div class="row">${r.target ? `<a class="btn" href="#/post/${esc(r.postId)}">${tr('Open post')}</a>` : ''}<button class="btn" data-act="close-report" data-id="${esc(r.id)}">${tr('Close report')}</button></div></li>`).join('') || `<li class="empty">${tr('No reports to review.')}</li>`}</ul>
+      <div class="row">${r.target ? `<a class="btn" href="#/${r.where === 'blog' ? 'blog' : 'post'}/${esc(r.postId)}">${tr('Open post')}</a>` : ''}<button class="btn" data-act="close-report" data-id="${esc(r.id)}">${tr('Close report')}</button></div></li>`).join('') || `<li class="empty">${tr('No reports to review.')}</li>`}</ul>
     <h2>${tr('Banned people')}</h2><ul class="plain">${bans.map((b) => `<li>${esc(b.name)} <button class="link" data-act="unban" data-uid="${esc(b.uid)}">${tr('Unban')}</button></li>`).join('') || `<li class="quiet">${tr('Nobody is banned.')}</li>`}</ul>`;
 }
 
-const ui = { $, main, store, paint, loading, decode, explain, friendly, toast, setTitle, confirmDialog, render: () => render(), get me() { return me; } };
+const ui = { $, main, store, paint, loading, decode, explain, friendly, toast, setTitle, confirmDialog, needMember, person, saveButton, cube, render: () => render(), get me() { return me; },
+  onLeave: (f) => stops.push(f),
+  // Repaints in place when the person changes, unless they became or stopped being an admin.
+  setRedraw: (f, admin) => { redraw = () => { if (!!me?.isAdmin === !!admin) f(); else render(); }; },
+  pathTitle: (id) => learn.title(id),
+  progress: () => { state?.recheck(); learn?.settle(); },
+};
+let learn = null;
 const blog = createBlog(ui);
 const lab = createLab(ui);
+const state = createState(ui, () => lab.done().size);
+Object.assign(ui, { state, lab });
+learn = createLearn(ui);
+// `arrived` is true when progress came from the account rather than from a click here.
+state.onChange((arrived) => {
+  frame();
+  if (!arrived) return;
+  if (['saved', 'following', 'me'].includes(route().page) || (route().page === 'learn' && !$('.choice:disabled', main))) render();
+  else main.querySelectorAll('.save').forEach((b) => { b.outerHTML = saveButton(b.dataset.kind, b.dataset.id, b.dataset.title); });
+});
 
 let current = null;
 let redraw = null;
@@ -566,32 +636,38 @@ function render() {
   else if (page === 'lab') {
     if (!lab.has(id)) lab.list();
     else {
-      const stop = lab.open(id);
+      const from = params.get('path') || '';
+      const stop = lab.open(id, learn.has(from) ? from : '');
       if (stop) stops.push(stop);
       redraw = () => {}; // signing in must not restart the exercise
     }
-  } else if (page === 'blog') {
-    if (id) blog.article(id, here); else stops.push(blog.list());
+  } else if (page === 'learn') {
+    if (learn.has(id)) learn.path(id, Number(params.get('step') ?? NaN)); else learn.home();
+  } else if (page === 'following') feedPage('', params, true);
+  else if (page === 'blog') {
+    if (id) blog.article(id, here); else stops.push(blog.list(params.get('tag') || ''));
   } else if (page === 'write') {
     if (!userReady) main.innerHTML = loading('p');
     else blog.write(id, params.get('draft') || '', here).then((open) => { if (open && here()) redraw = () => { if (!me?.isAdmin) render(); }; });
   } else if (page === 'topic' && TOPICS.some((t) => t.id === id)) feedPage(id, params);
-  else if (page === 'user' || page === 'me' || page === 'reports' || page === 'inbox') {
+  else if (page === 'user' || page === 'me' || page === 'reports' || page === 'inbox' || page === 'saved') {
     main.innerHTML = loading('p');
     if (page !== 'user' && !userReady) return;
-    if ((page === 'me' || page === 'inbox') && !me?.name) {
+    if (['me', 'inbox', 'saved'].includes(page) && !me?.name) {
       main.innerHTML = `<h1>${tr('Your profile')}</h1><p>${tr('Join to ask questions, share resources and track your progress.')}</p><button class="btn primary" data-act="join">${tr('Join')}</button>`;
       return;
     }
     if (page === 'inbox') { inboxPage(); return; }
+    if (page === 'saved') { savedPage(); return; }
     (page === 'reports' ? reportsPage() : userPage(page === 'me' ? me.uid : id)).catch(failed(main));
   } else feedPage('', params);
 }
-let lastPath = route().page + route().id;
+const pathNow = () => { const { page, id, params } = route(); return `${page}/${id}/${params.get('step') || ''}`; };
+let lastPath = pathNow();
 window.addEventListener('hashchange', () => {
   closeDialog();
   render();
-  const path = route().page + route().id;
+  const path = pathNow();
   // Switching a filter on the same page should not jump back to the top.
   if (path !== lastPath || route().params.get('q')) window.scrollTo(0, 0);
   lastPath = path;
@@ -606,6 +682,7 @@ function composeDialog() {
   const { page, id } = route();
   openDialog(tr('New post'), `<form data-form="post">
     <fieldset class="types"><legend>${tr('What kind of post?')}</legend>${TYPES.map((t, i) => `<label><input type="radio" name="type" value="${t.id}"${i ? '' : ' checked'}><span><b>${tr(t.name)}</b>${tr(t.hint)}</span></label>`).join('')}</fieldset>
+    <fieldset class="poll-options"><legend>${tr('Options to choose from')}</legend>${[1, 2, 3, 4].map((n) => `<input name="option${n}" maxlength="100" aria-label="${tr('Option {n}', { n })}" placeholder="${tr('Option {n}', { n })}">`).join('')}</fieldset>
     <label>${tr('Topic')}<select name="topic" required><option value="">${tr('Choose a topic')}</option>${options(TOPICS, page === 'topic' ? id : '')}</select></label>
     <label>${tr('Title')}<input name="title" required minlength="5" maxlength="140"></label>
     <label>${tr('Details')}<textarea name="body" rows="6" maxlength="5000"></textarea><small>${tr('Put code between three backticks:')} \`\`\`code\`\`\`</small></label>
@@ -649,6 +726,22 @@ const ACTIONS = {
         .catch((e) => (e.code === 'permission-denied' ? toast(tr(MESSAGES['rules-old'])) : showError(e)));
     });
   },
+  pick: (b) => {
+    const post = current.id;
+    needMember(() => store.pick(post, Number(b.dataset.i)).catch(showError));
+  },
+  save: (b) => {
+    const { kind, id, title } = b.dataset;
+    needMember(() => {
+      const on = !state.isSaved(id);
+      if (on) burst(b, 14);
+      state.update((d) => { d.saved = on ? [{ kind, id, title }, ...d.saved] : d.saved.filter((s) => s.id !== id); });
+      const now = document.getElementById(`save-${id}`);
+      if (now) now.outerHTML = saveButton(kind, id, title);
+    });
+  },
+  unsave: (b) => { state.update((d) => { d.saved = d.saved.filter((s) => s.id !== b.dataset.id); }); savedPage(); },
+  'delete-article-comment': (b) => blog.removeComment(b.dataset.id, b.dataset.cid),
   reply: (b) => current.replyTo(current.comments().find((c) => c.id === b.dataset.cid)),
   'reply-cancel': () => current.replyTo(null),
   'delete-article': (b) => blog.remove(b.dataset.id),
@@ -669,7 +762,7 @@ const ACTIONS = {
     const post = current.post();
     confirmDialog(tr('Delete this reply?'), tr('It will disappear for everyone.'), tr('Delete reply'), () => store.deleteComment(post, b.dataset.cid));
   },
-  report: (b) => needMember(() => openDialog(tr('Report to a moderator'), `<form data-form="report" data-post="${esc(current.id)}" data-cid="${esc(b.dataset.cid)}">
+  report: (b) => needMember(() => openDialog(tr('Report to a moderator'), `<form data-form="report" data-where="${esc(b.dataset.where)}" data-post="${esc(b.dataset.post || current?.id)}" data-cid="${esc(b.dataset.cid)}">
     <label>${tr('What is wrong?')}<select name="reason">${REPORT_REASONS.map((r) => `<option value="${esc(r)}">${esc(tr(r))}</option>`).join('')}</select></label>
     <p class="error" role="alert"></p><button type="submit" class="btn primary wide">${tr('Send report')}</button></form>`)),
   'close-report': (b) => store.closeReport(b.dataset.id).then(render, showError),
@@ -699,12 +792,15 @@ const FORMS = {
     const title = f.title.trim();
     if (title.length < 5) throw friendly(tr('Write a title with at least 5 characters.'));
     if (link && !safeUrl(link)) throw friendly(tr('The link must start with http:// or https://'));
-    const id = await store.createPost({ type: f.type, topic: f.topic, title, body: f.body.trim(), link: safeUrl(link) });
+    const choices = [1, 2, 3, 4].map((n) => f[`option${n}`].trim()).filter(Boolean);
+    if (f.type === 'poll' && (choices.length < 2 || new Set(choices).size < choices.length)) throw friendly(tr('Write at least 2 different options.'));
+    const id = await store.createPost({ ...(f.type === 'poll' && { options: choices }), type: f.type, topic: f.topic, title, body: f.body.trim(), link: safeUrl(link) }).catch((e) => { throw f.type === 'poll' && e.code === 'permission-denied' ? friendly(tr(MESSAGES['rules-old'])) : e; });
+    if (!state.data.made.includes('post')) state.update((d) => d.made.push('post'));
     closeDialog();
     location.hash = `#/post/${id}`;
   },
   async report(form, f) {
-    await store.report({ postId: form.dataset.post, commentId: form.dataset.cid, reason: f.reason });
+    await store.report({ postId: form.dataset.post, commentId: form.dataset.cid, reason: f.reason, where: form.dataset.where });
     closeDialog();
     toast(tr('Thank you. A moderator will look at it.'));
   },
@@ -719,6 +815,10 @@ document.addEventListener('submit', (e) => {
   if (form.matches('.search')) {
     const q = f.q.trim();
     location.hash = q ? `#/?q=${encodeURIComponent(q)}` : '#/';
+  } else if (form.dataset.form === 'article-comment') {
+    const body = f.body.trim();
+    const send = blog.comment;
+    if (body) needMember(() => submit(form, async () => { await send(body); form.reset(); }));
   } else if (form.dataset.form === 'comment') {
     const body = f.body.trim();
     const here = current;
@@ -740,6 +840,7 @@ store.onUser((u) => {
   userReady = true;
   followInbox();
   lab.follow(me?.name ? me.uid : '');
+  state.follow(me?.name ? me.uid : '');
   frame();
   if (`${me?.uid}|${me?.isAdmin}|${me?.name}` !== before || first) {
     // Keep a half-written reply: a post page only repaints its own parts.

@@ -36,11 +36,13 @@ const HELP = `Look around   pwd  ls  cd  cat  file  find  whoami
 Work on text  grep  cut  sort  uniq  head  tail  wc  tr  base64  echo
 Permissions   chmod  (then run a script with ./name)
 Network       nmap  curl  nc
-Passwords     john
+Passwords     john   sudo -l
+Files         strings  exiftool  tcpdump -r  git log
 Also          clear  help  |  (sends one result into the next command)`;
 
-export function createShell(files) {
-  const root = { home: { student: structuredClone(files) }, etc: { hostname: { text: 'lab' } }, tmp: {} };
+export function createShell(files, { sudo = null, root: rootFiles = {}, git = null } = {}) {
+  const root = { home: { student: structuredClone(files) }, etc: { hostname: { text: 'lab' } }, tmp: {}, root: structuredClone(rootFiles) };
+  let asRoot = false;
   let cwd = [...HOME];
 
   const parts = (path) => {
@@ -51,7 +53,9 @@ export function createShell(files) {
     return start;
   };
   const at = (list) => list.reduce((n, p) => (isDir(n) && Object.hasOwn(n, p) ? n[p] : undefined), root);
+  const locked = (list) => list[0] === 'root' && !asRoot;
   const node = (cmd, path) => {
+    if (locked(parts(path))) throw new Fail(`${cmd}: ${path}: Permission denied`);
     const n = at(parts(path));
     if (!n) throw new Fail(`${cmd}: ${path}: No such file or directory`);
     return n;
@@ -93,7 +97,35 @@ export function createShell(files) {
   const COMMANDS = {
     help: () => HELP,
     pwd: () => `/${cwd.join('/')}`,
-    whoami: () => 'student',
+    whoami: () => (asRoot ? 'root' : 'student'),
+    sudo(args, input) {
+      if (!sudo) throw new Fail('sudo: student is not allowed to use sudo in this lab.');
+      if (!args.length || args[0] === '-l') return `User student may run these commands on lab:\n${sudo.map((c) => `    (root) NOPASSWD: /usr/bin/${c}`).join('\n')}`;
+      const name = args[0].replace('/usr/bin/', '');
+      if (!sudo.includes(name)) throw new Fail(`Sorry, user student is not allowed to run ${name} as root.`);
+      asRoot = true;
+      try { return COMMANDS[name](args.slice(1), input); } finally { asRoot = false; }
+    },
+    strings: (args) => args.map((f) => { const n = node('strings', f); return n.strings ?? n.text ?? ''; }).join('\n') || 'Usage: strings FILE',
+    exiftool: (args) => args.map((f) => node('exiftool', f).exif ?? 'File Type      : TXT').join('\n') || 'Usage: exiftool FILE',
+    tcpdump(args) {
+      const f = args.filter((a) => !a.startsWith('-')).at(-1);
+      if (!f) throw new Fail('Usage: tcpdump -r FILE');
+      const n = node('tcpdump', f);
+      if (!n.packets) throw new Fail(`tcpdump: ${f}: not a capture file`);
+      return n.packets;
+    },
+    git(args) {
+      if (!git) throw new Fail('fatal: not a git repository');
+      const change = (c) => `commit ${c.id}\n\n    ${c.text}\n\n${c.diff}`;
+      if (args[0] === 'log') return args.includes('-p') ? git.map(change).join('\n\n') : git.map((c) => `${c.id} ${c.text}`).join('\n');
+      if (args[0] === 'show') {
+        const c = args[1] ? git.find((x) => args[1].length > 3 && x.id.startsWith(args[1])) : git[0];
+        if (!c) throw new Fail(`fatal: unknown revision ${args[1]}`);
+        return change(c);
+      }
+      throw new Fail('This practice git knows: git log, and git show ID');
+    },
     echo: (args) => args.join(' '),
     clear: () => { throw Object.assign(new Fail(''), { clear: true }); },
     ls(args) {
@@ -113,6 +145,7 @@ export function createShell(files) {
     cd(args) {
       const target = parts(args[0] || '~');
       const n = at(target);
+      if (locked(target)) throw new Fail(`bash: cd: ${args[0]}: Permission denied`);
       if (!n) throw new Fail(`bash: cd: ${args[0]}: No such file or directory`);
       if (!isDir(n)) throw new Fail(`bash: cd: ${args[0]}: Not a directory`);
       cwd = target;
@@ -121,7 +154,7 @@ export function createShell(files) {
     cat: (args, input) => read('cat', args, input),
     file: (args) => args.map((f) => {
       const n = node('file', f);
-      return `${f}: ${isDir(n) ? 'directory' : n.text.startsWith('#!') ? 'Bourne-Again shell script, ASCII text' : 'ASCII text'}`;
+      return `${f}: ${isDir(n) ? 'directory' : n.kind ? n.kind : n.text.startsWith('#!') ? 'Bourne-Again shell script, ASCII text' : 'ASCII text'}`;
     }).join('\n') || 'file: which file?',
     find(args) {
       const start = args[0] && !args[0].startsWith('-') ? args[0] : '.';
@@ -209,6 +242,12 @@ export function createShell(files) {
       if (!url) throw new Fail(`Usage: curl http://${SERVER.ip}/`);
       const [, host, path = '/'] = url.match(/^(?:http:\/\/)?([^/]+)(\/.*)?$/) || [];
       if (host !== SERVER.ip) throw new Fail(`curl: (6) ${host || url} is not part of the practice network. Try http://${SERVER.ip}/`);
+      if (path.startsWith('/view?file=')) {
+        const at2 = [];
+        for (const p of `/var/www/site/pages/${decodeURIComponent(path.slice(11).replace(/%(?![0-9a-f]{2})/gi, '%25'))}`.split('/')) { if (p === '..') at2.pop(); else if (p && p !== '.') at2.push(p); }
+        const found = `/${at2.join('/')}`;
+        return SERVER.disk[found] ?? `File not found: ${found}`;
+      }
       return SERVER.pages[path] ?? SERVER.pages[`${path}/`] ?? '<h1>404 Not Found</h1>';
     },
     john(args) {

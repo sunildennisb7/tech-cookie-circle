@@ -87,17 +87,19 @@ export function createStore(config, { emulator = false } = {}) {
       fb.query(fb.collection(db, 'posts', id, 'comments'), fb.orderBy('createdAt'), fb.limit(LIST_MAX)),
       (s) => cb(s.docs.map(read)), onError),
 
-    async createPost({ type, topic, title, body, link }) {
+    async createPost({ type, topic, title, body, link, options }) {
       const ref = fb.doc(posts);
       const now = fb.serverTimestamp();
       await fb.setDoc(ref, {
         uid: me.uid, name: me.name, type, topic, title, body, link, createdAt: now,
         feeds: { [topic]: now, [type]: now },
         helpful: [], commentCount: 0, lastComment: '', answerId: '',
+        ...(options && { options, votes: {} }),
       });
       return ref.id;
     },
     deletePost: (id) => fb.deleteDoc(postRef(id)),
+    pick: (id, choice) => fb.updateDoc(postRef(id), new fb.FieldPath('votes', me.uid), choice),
     // dir is 'up', 'down' or '' to take the vote back. cid is '' when voting on the post itself.
     vote({ id, cid, dir, wasDown }) {
       const change = { helpful: dir === 'up' ? fb.arrayUnion(me.uid) : fb.arrayRemove(me.uid) };
@@ -156,13 +158,30 @@ export function createStore(config, { emulator = false } = {}) {
       const ref = fb.doc(fb.collection(db, 'blog'));
       const now = fb.serverTimestamp();
       const b = fb.writeBatch(db);
-      b.set(ref, { uid: me.uid, name: me.name, ...fields, createdAt: now, updatedAt: now });
+      b.set(ref, { uid: me.uid, name: me.name, ...fields, helpful: [], createdAt: now, updatedAt: now });
       if (draftId) b.delete(fb.doc(db, 'drafts', draftId));
       await b.commit();
       return ref.id;
     },
     updateArticle: (id, fields) => fb.updateDoc(fb.doc(db, 'blog', id), { ...fields, updatedAt: fb.serverTimestamp() }),
     deleteArticle: (id) => fb.deleteDoc(fb.doc(db, 'blog', id)),
+
+    // kind is 'tags' or 'series'. Sorted here, so no custom index is needed.
+    async articlesWith(kind, value) {
+      const s = await fb.getDocs(fb.query(fb.collection(db, 'blog'), fb.where(kind, kind === 'tags' ? 'array-contains' : '==', value), fb.limit(100)));
+      return s.docs.map(read).sort((a, b) => b.createdAt - a.createdAt);
+    },
+    likeArticle: (id, on) => fb.updateDoc(fb.doc(db, 'blog', id), { helpful: on ? fb.arrayUnion(me.uid) : fb.arrayRemove(me.uid) }),
+    watchArticleComments: (id, cb, onError) => fb.onSnapshot(
+      fb.query(fb.collection(db, 'blog', id, 'comments'), fb.orderBy('createdAt'), fb.limit(LIST_MAX)),
+      (s) => cb(s.docs.map(read)), onError),
+    addArticleComment: (id, body) => fb.setDoc(fb.doc(fb.collection(db, 'blog', id, 'comments')), { uid: me.uid, name: me.name, body, createdAt: fb.serverTimestamp() }),
+    deleteArticleComment: (id, cid) => fb.deleteDoc(fb.doc(db, 'blog', id, 'comments', cid)),
+
+    getState: async () => (await fb.getDoc(fb.doc(db, 'users', me.uid, 'state', 'main'))).data(),
+    saveState: (state) => fb.setDoc(fb.doc(db, 'users', me.uid, 'state', 'main'), state),
+    getBadges: async (uid) => (await fb.getDoc(fb.doc(db, 'users', uid, 'public', 'badges'))).data()?.list || [],
+    saveBadges: (list) => fb.setDoc(fb.doc(db, 'users', me.uid, 'public', 'badges'), { list }),
 
     async getLabDone() {
       const s = await fb.getDoc(fb.doc(db, 'users', me.uid, 'lab', 'progress'));
@@ -179,14 +198,14 @@ export function createStore(config, { emulator = false } = {}) {
       await b.commit();
     },
 
-    report: ({ postId, commentId = '', reason }) => fb.setDoc(fb.doc(fb.collection(db, 'reports')), {
-      uid: me.uid, postId, commentId, reason, createdAt: fb.serverTimestamp(),
+    report: ({ postId, commentId = '', reason, where = '' }) => fb.setDoc(fb.doc(fb.collection(db, 'reports')), {
+      uid: me.uid, postId, commentId, reason, createdAt: fb.serverTimestamp(), ...(where && { where }),
     }),
     // Each report comes back with the reported text, or target: null if it is gone.
     async listReports() {
       const s = await fb.getDocs(fb.query(fb.collection(db, 'reports'), fb.orderBy('createdAt', 'desc'), fb.limit(50)));
       return Promise.all(s.docs.map(read).map(async (r) => {
-        const t = await fb.getDoc(r.commentId ? commentRef(r.postId, r.commentId) : postRef(r.postId));
+        const t = await fb.getDoc(r.where === 'blog' ? fb.doc(db, 'blog', r.postId, 'comments', r.commentId) : r.commentId ? commentRef(r.postId, r.commentId) : postRef(r.postId));
         return { ...r, target: t.exists() ? read(t) : null };
       }));
     },

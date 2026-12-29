@@ -35,9 +35,16 @@ export function createStore() {
   try { data = JSON.parse(localStorage.getItem(KEY)); } catch { data = null; }
   if (!data) data = seed();
   data.inbox ||= [{ id: 'n1', kind: 'thread', postId: 's1', commentId: 'c2', title: 'Permission denied when I run my script in Kali', fromUid: 'sample-Ravi', fromName: 'Ravi (sample)', createdAt: Date.now() - HOUR, seen: false }];
+  if (!data.posts.some((p) => p.id === 's9')) {
+    data.posts.push({
+      id: 's9', uid: 'sample-Meena', name: 'Meena (sample)', type: 'poll', topic: 'python', title: 'What should we learn together next?', body: '', link: '',
+      createdAt: Date.now() - 9 * HOUR, helpful: ['a'], answerId: '', comments: [], options: ['Nmap', 'Python', 'Web security'], votes: { a: 0, b: 2, c: 2 },
+    });
+  }
   data.drafts ||= [];
   data.blog ||= [{
-    id: 'b1', uid: 'sample-Asha', name: 'Asha (sample)', title: 'Your first week with Kali Linux', summary: 'Five small habits that make the terminal feel like home.', cover: '',
+    id: 'b1', uid: 'sample-Asha', name: 'Asha (sample)', title: 'Your first week with Kali Linux', summary: 'Five small habits that make the terminal feel like home.', cover: '', tags: ['kali', 'linux'], series: 'Kali diary', part: 1, helpful: ['a', 'b'],
+    comments: [{ id: 'bc1', uid: 'sample-Ravi', name: 'Ravi (sample)', body: 'The notes tip helped me a lot.', createdAt: Date.now() - 20 * HOUR }],
     body: 'Kali can feel like a lot on day one. **Start small** and repeat these every day.\n\n## Learn to move around\n\n- `pwd` shows where you are\n- `ls -la` shows what is here\n- `cd` takes you somewhere else\n\n## Write down what you try\n\n> Notes turn a lucky guess into a skill.\n\n```\nmkdir notes\ncd notes\n```',
     createdAt: Date.now() - 50 * HOUR, updatedAt: Date.now() - 50 * HOUR,
   }];
@@ -74,10 +81,11 @@ export function createStore() {
 
     async createPost(p) {
       const id = newId();
-      data.posts.push({ ...p, id, uid: data.me.uid, name: data.me.name, createdAt: Date.now(), helpful: [], answerId: '', comments: [] });
+      data.posts.push({ ...p, ...(p.options && { votes: {} }), id, uid: data.me.uid, name: data.me.name, createdAt: Date.now(), helpful: [], answerId: '', comments: [] });
       save();
       return id;
     },
+    async pick(id, choice) { find(id).votes[data.me.uid] = choice; save(); },
     async deletePost(id) { data.posts = data.posts.filter((p) => p.id !== id); save(); },
     async vote({ id, cid, dir }) {
       const x = cid ? find(id).comments.find((c) => c.id === cid) : find(id);
@@ -114,24 +122,40 @@ export function createStore() {
     async publishArticle(draftId, fields) {
       const id = newId();
       data.drafts = data.drafts.filter((d) => d.id !== draftId);
-      data.blog.push({ ...fields, id, uid: data.me.uid, name: data.me.name, createdAt: Date.now(), updatedAt: Date.now() });
+      data.blog.push({ ...fields, helpful: [], id, uid: data.me.uid, name: data.me.name, createdAt: Date.now(), updatedAt: Date.now() });
       save();
       return id;
     },
     async updateArticle(id, fields) { Object.assign(data.blog.find((a) => a.id === id), fields, { updatedAt: Date.now() }); save(); },
     async deleteArticle(id) { data.blog = data.blog.filter((a) => a.id !== id); save(); },
+    async articlesWith(kind, value) { return data.blog.filter((a) => (kind === 'tags' ? a.tags?.includes(value) : a.series === value)).sort((a, b) => b.createdAt - a.createdAt); },
+    async likeArticle(id, on) {
+      const a = data.blog.find((x) => x.id === id);
+      a.helpful = [...(a.helpful || []).filter((u) => u !== data.me.uid), ...(on ? [data.me.uid] : [])];
+      save();
+    },
+    watchArticleComments: (id, cb) => watch(() => cb([...(data.blog.find((a) => a.id === id)?.comments || [])])),
+    async addArticleComment(id, body) {
+      (data.blog.find((a) => a.id === id).comments ||= []).push({ id: newId(), uid: data.me.uid, name: data.me.name, body, createdAt: Date.now() });
+      save();
+    },
+    async deleteArticleComment(id, cid) { const a = data.blog.find((x) => x.id === id); a.comments = a.comments.filter((c) => c.id !== cid); save(); },
+    async getState() { return data.state; },
+    async saveState(state) { data.state = structuredClone(state); save(); },
+    async getBadges(uid) { return uid === data.me?.uid ? data.badges || [] : ['first-post', 'first-lab', 'helper']; },
+    async saveBadges(list) { data.badges = [...list]; save(); },
     async getLabDone() { return data.labDone || []; },
     async saveLabDone(done) { data.labDone = done; save(); },
     watchInbox: (cb) => watch(() => cb(data.inbox.map((n) => ({ ...n })))),
     async markSeen(ids) { data.inbox.forEach((n) => { if (ids.includes(n.id)) n.seen = true; }); save(); },
-    async report({ postId, commentId = '', reason }) {
-      data.reports.unshift({ id: newId(), uid: data.me.uid, postId, commentId, reason, createdAt: Date.now() });
+    async report({ postId, commentId = '', reason, where = '' }) {
+      data.reports.unshift({ id: newId(), uid: data.me.uid, postId, commentId, reason, where, createdAt: Date.now() });
       save();
     },
     async listReports() {
       return data.reports.map((r) => {
-        const p = find(r.postId);
-        return { ...r, target: (r.commentId ? p?.comments.find((c) => c.id === r.commentId) : p) || null };
+        const p = r.where === 'blog' ? data.blog.find((a) => a.id === r.postId) : find(r.postId);
+        return { ...r, target: (r.commentId ? p?.comments?.find((c) => c.id === r.commentId) : p) || null };
       });
     },
     async closeReport(id) { data.reports = data.reports.filter((r) => r.id !== id); save(); },
