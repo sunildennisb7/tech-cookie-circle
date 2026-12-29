@@ -34,9 +34,11 @@ export function createBlog(ui) {
   const problem = (e) => (e?.code === 'permission-denied' ? oldRules() : explain(e));
 
   // The ready-made articles, unless an admin has already published them.
+  // The database is asked once per visit, so moving around the blog stays quick.
+  let known = null;
   const waiting = async () => {
-    const posted = await store.hasGuides().catch(() => false);
-    return posted ? [] : guides().catch((e) => { console.info(e); return []; });
+    known ||= store.hasGuides().catch(() => false);
+    return await known ? [] : guides().catch((e) => { console.info(e); return []; });
   };
 
   function list(tag = '') {
@@ -49,6 +51,7 @@ export function createBlog(ui) {
     if (!tag) decode($('h1', main));
     let max = PAGE;
     let stop = () => {};
+    let off = false; // the database has no blog yet, so there is nothing to ask it again
     const load = () => {
       stop();
       let posted = null;
@@ -57,7 +60,7 @@ export function createBlog(ui) {
       let more = false;
       const draw = () => {
         if (!posted || !ready || !$('#articles')) return;
-        const all = [...posted, ...ready].sort((x, y) => y.createdAt - x.createdAt);
+        const all = [...posted, ...(posted.some((a) => isGuide(a.id)) ? [] : ready)].sort((x, y) => y.createdAt - x.createdAt);
         const items = tag ? all : all.slice(0, max);
         paint($('#articles'), items.map((a) => `<li class="card article-card">${cover(a) || drawn(a)}<div>${partOf(a)}
           <h2><a href="#/blog/${esc(a.id)}">${esc(a.title)}</a></h2>
@@ -68,6 +71,7 @@ export function createBlog(ui) {
       // Without the database, the ready-made articles are still there to read.
       const oops = (e) => {
         if (!$('#articles')) return;
+        off = e.code === 'permission-denied';
         if (ready?.length) { console.info('Only ready-made articles:', e.code); show([], false); } else if (ready) $('#articles').innerHTML = `<li class="empty">${esc(problem(e))}</li>`; else failed = e;
       };
       let failed = null;
@@ -77,6 +81,7 @@ export function createBlog(ui) {
         if (failed) oops(failed); else draw();
       });
       if (tag) store.articlesWith('tags', tag).then((items) => { if ($('#articles')) show(items, false); }, oops);
+      else if (off) show([], false);
       else stop = store.watchBlog(max, show, oops);
     };
     // Lets an admin publish the ready-made articles as their own.
@@ -93,9 +98,10 @@ export function createBlog(ui) {
             const { title, summary, cover: image, body, tags: labels, series, part } = await guide(a.id);
             await store.publishGuide(a.id, { title, summary, cover: image, body, tags: labels, series, part });
           }
+          known = Promise.resolve(true);
           box.innerHTML = '';
-          ui.toast(tr('Published'));
           if (route0 === location.hash) load();
+          ui.toast(tr('Published'));
         } catch (err) { b.disabled = false; b.textContent = tr('Publish all'); $('.error', box).textContent = problem(err); }
       };
     };
@@ -116,8 +122,7 @@ export function createBlog(ui) {
     main.innerHTML = loading('p');
     let a;
     try {
-      a = await store.getArticle(id).catch((e) => { if (isGuide(id)) return null; throw e; });
-      if (!a && isGuide(id) && (await waiting()).length) a = await guide(id);
+      a = isGuide(id) && (await waiting()).length ? await guide(id) : await store.getArticle(id);
     } catch (e) {
       if (stillHere()) main.innerHTML = `<p class="empty">${esc(problem(e))}</p>`;
       return;

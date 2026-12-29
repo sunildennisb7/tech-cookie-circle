@@ -37,6 +37,7 @@ const TOTAL = readdirSync(`${process.env.ROOT || '.'}/content/blog`).filter((f) 
     await a.click('#ready button');
     await a.waitForSelector('#toast:has-text("Published")', { timeout: 25000 });
     await a.waitForSelector('.article-card:has-text("Boss")');
+    assert.equal(await a.locator('.article-card:has-text("Tech Cookie")').count(), 0);
     assert.equal(await every(a), TOTAL); // no doubles
     assert.match(await a.locator('.article-card h2').first().textContent(), /What is ethical hacking/);
     await go(a, '#/blog/guide-what-is-sap', '#like-button');
