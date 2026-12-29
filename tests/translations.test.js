@@ -5,12 +5,13 @@ import { readFileSync } from 'node:fs';
 import TEXT from '../js/translations.js';
 import { TOPICS, TYPES, REPORT_REASONS, RULES } from '../js/topics.js';
 import { LABS, TRACKS } from '../js/labs.js';
+import { FLAGS } from '../js/range.js';
 import { PATHS } from '../js/paths.js';
 import { BADGES } from '../js/badges.js';
 import { QUESTIONS } from '../js/questions.js';
 import { MESSAGES } from '../js/messages.js';
 
-const code = ['app', 'format', 'blog', 'lab', 'learn', 'state', 'certificate'].map((f) => readFileSync(`js/${f}.js`, 'utf8')).join('\n');
+const code = ['app', 'format', 'blog', 'lab', 'learn', 'state', 'certificate', 'range-ui'].map((f) => readFileSync(`js/${f}.js`, 'utf8')).join('\n');
 const used = new Set([
   ...[...code.matchAll(/\btr\(([^)]*?)[,)]/g)].flatMap((m) => [...m[1].matchAll(/'((?:[^'\\]|\\.)+)'/g)].map((x) => x[1])),
   ...[...code.matchAll(/\btr\(\s*'((?:[^'\\]|\\.)+)'/g)].map((m) => m[1]),
@@ -18,6 +19,7 @@ const used = new Set([
   // Options written as `code` or as a number stay as they are.
   ...QUESTIONS.flatMap((q) => [q.q, q.why, ...q.options.filter((o) => !/^(`.*`|\d+)$/.test(o))]), 'Learn', 'Lab', 'Quiz', 'Video',
   ...TRACKS, ...LABS.flatMap((l) => [l.title, l.learn, l.task, l.hint, l.defend, l.level]), 'Sections',
+  ...FLAGS.map((f) => f.label),
   ...TOPICS.map((t) => t.name), ...TYPES.flatMap((t) => [t.name, t.plural, t.hint]),
   ...REPORT_REASONS, ...RULES, ...Object.values(MESSAGES), 'Everything',
 ]);

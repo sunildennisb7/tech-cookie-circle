@@ -7,7 +7,7 @@
     "vendor": "esbuild tests/firebase-entry.js --bundle --minify --format=esm --outfile=vendor/firebase.js && esbuild tests/three-entry.js --bundle --minify --format=esm --outfile=vendor/three.js",
     "articles": "node tests/build-articles.js",
     "test:articles": "node --test tests/articles.test.js",
-    "test:text": "node --test tests/translations.test.js tests/lab.test.js tests/learn.test.js",
+    "test:text": "node --test tests/translations.test.js tests/lab.test.js tests/learn.test.js tests/range.test.js",
     "test:rules": "firebase emulators:exec --project demo-circle --only firestore \"node --test tests/rules.test.js\""
   },
   "devDependencies": {

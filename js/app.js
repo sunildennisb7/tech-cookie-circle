@@ -7,6 +7,7 @@ import { esc, safeUrl, youtubeId, rich, plain, ago } from './format.js';
 import { createBlog } from './blog.js';
 import { createLab } from './lab.js';
 import { createLearn } from './learn.js';
+import { createRange } from './range-ui.js';
 import { createState } from './state.js';
 import { BADGES } from './badges.js';
 
@@ -149,7 +150,7 @@ const SECTIONS = [
   { id: 'lab', href: '#/lab', name: 'Lab', icon: 'M3 4h18v16H3zM7 9l3 3-3 3M12 15h5' },
   { id: 'blog', href: '#/blog', name: 'Blog', icon: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3' },
 ];
-const sectionOf = (page) => (['blog', 'write'].includes(page) ? 'blog' : ['lab', 'learn'].includes(page) ? page : ['', 'topic', 'post', 'following'].includes(page) ? 'community' : '');
+const sectionOf = (page) => (['blog', 'write'].includes(page) ? 'blog' : page === 'range' ? 'lab' : ['lab', 'learn'].includes(page) ? page : ['', 'topic', 'post', 'following'].includes(page) ? 'community' : '');
 const icon = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 function frame() {
@@ -610,6 +611,7 @@ const lab = createLab(ui);
 const state = createState(ui, () => lab.done().size);
 Object.assign(ui, { state, lab });
 learn = createLearn(ui);
+const range = createRange(ui);
 // `arrived` is true when progress came from the account rather than from a click here.
 state.onChange((arrived) => {
   frame();
@@ -641,7 +643,8 @@ function render() {
       if (stop) stops.push(stop);
       redraw = () => {}; // signing in must not restart the exercise
     }
-  } else if (page === 'learn') {
+  } else if (page === 'range') range.page();
+  else if (page === 'learn') {
     if (learn.has(id)) learn.path(id, Number(params.get('step') ?? NaN)); else learn.home();
   } else if (page === 'following') feedPage('', params, true);
   else if (page === 'blog') {

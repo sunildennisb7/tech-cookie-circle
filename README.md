@@ -6,7 +6,7 @@ A learning-only community that works on phones and computers, in three sections:
 - **Blog**: only admins write; everyone can read.
 - **Learn**: a daily challenge with a streak, learning paths made of videos, quizzes and labs, and a certificate for each finished path.
 - Polls, topics to follow, a private saved list, and badges on profiles.
-- **Lab**: twenty hacking exercises on pretend computers that run entirely inside the visitor's browser.
+- **Lab**: twenty guided hacking exercises on pretend computers that run entirely inside the visitor's browser, plus the **Open Range** — a simulated network of machines to hack through with real commands (scan, break in, capture flags and pivot from one box to the next).
 
 Live at <https://sunildennisb7.github.io/tech-cookie-circle/>. Without Firebase settings in `js/config.js` it runs in
 **demo mode**, where posts stay in one browser only.
@@ -45,6 +45,7 @@ You now have a Teacher badge, a Reports page, Delete and Ban buttons, and **Writ
 - Learning paths and their videos: `js/paths.js`. Quiz and daily questions: `js/questions.js`. Badges: `js/badges.js`.
 - Ready-made articles: one file each in `content/blog`. After a change, run `npm run articles`. Until an admin chooses **Publish all** on the blog, everyone reads them straight from here. After that, the blog's own copies are shown and edited there.
 - Lab exercises: `js/labs.js`. The practice terminal's commands are in `js/terminal.js`. Answers are in the public code, so the lab suits practice, not prizes.
+- Open Range: the network and its machines are defined in `js/range.js` (no page code, so it can be unit-tested), and the page in `js/range-ui.js`. It is fully simulated — no real computer or network is ever touched, and nothing leaves the browser.
 - Colours and fonts: the top of `css/style.css`
 - The 3D cookie and its other shapes: `js/cookie3d.js`
 - Other animations: `js/motion.js`, and "Motion" in `css/style.css`
@@ -56,5 +57,6 @@ No build step. `npm start` serves the app at <http://127.0.0.1:8080>. Add `?demo
 - `npm install`, then `npm run test:rules` tests the security rules (needs Java 11 or newer).
 - `npm run test:articles` runs the programs in the articles and compares what they print.
 - `npm run test:text` checks that every text has all its translations and that every lab can be solved.
+- `node --test tests/range.test.js` plays the whole Open Range attack path and checks every flag can be captured. `node tests/range.cjs <dir>` does the same in a real browser.
 - `tests/e2e.cjs`, `tests/sections.cjs`, `tests/features.cjs`, `tests/guides.cjs`, `tests/languages.cjs` and `tests/notifications.cjs` drive the pages in a browser.
 - `npm run vendor` rebuilds the files in `vendor/` after a Firebase or Three.js update.

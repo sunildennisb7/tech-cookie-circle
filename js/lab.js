@@ -47,6 +47,9 @@ export function createLab(ui) {
     const solved = LABS.filter((l) => done.has(l.id)).length;
     main.innerHTML = `<div class="section-head"><div><h1>${tr('Hacking lab')}</h1>
         <p class="quiet">${tr('Practise on pretend computers that live inside this page. Nothing here touches a real system, so you cannot break anything.')}</p></div></div>
+      <a class="card range-cta" href="#/range"><span class="range-cta-badge">${tr('New')}</span><div><h2>${tr('The Open Range')}</h2>
+        <p>${tr('A full network of machines to hack through with real commands: scan, break in, grab the flag and move to the next one.')}</p>
+        <span class="btn primary">${tr('Enter the range')}</span></div></a>
       <div class="lab-progress" id="lab-list"><span class="pips" aria-hidden="true">${LABS.map((l) => `<i${done.has(l.id) ? ' class="on"' : ''}></i>`).join('')}</span>
         <strong>${tr('{n} of {total} solved', { n: solved, total: LABS.length })}</strong>
         ${ui.me?.name ? '' : `<button class="link" data-act="join">${tr('Join to keep your progress on all your devices.')}</button>`}</div>
