@@ -642,4 +642,15 @@ export default {
   'web01: root flag': ['web01: root flag', 'web01: రూట్ ఫ్లాగ్', 'web01: रूट फ़्लैग'],
   'db01: user flag': ['db01: user flag', 'db01: యూజర్ ఫ్లాగ్', 'db01: यूज़र फ़्लैग'],
   'db01: root flag': ['db01: root flag', 'db01: రూట్ ఫ్లాగ్', 'db01: रूट फ़्लैग'],
+
+  // Trending languages path (Learn section)
+  'Trending languages for the next 5 years': ['Vachche 5 years ki trending languages', 'రాబోయే 5 ఏళ్లకు ట్రెండింగ్ భాషలు', 'अगले 5 साल की ट्रेंडिंग भाषाएँ'],
+  'Ten programming languages likely to stay in demand, each with the compiler or toolchain that runs it, and a first program you can type.': ['Demand lo undevachchu ane 10 programming languages, prati daaniki daanini run chese compiler, inka meeru type cheyagale modati program.', 'డిమాండ్‌లో ఉండగల 10 ప్రోగ్రామింగ్ భాషలు, ప్రతి దానికి దాన్ని నడిపే కంపైలర్, మరియు మీరు టైప్ చేయగల మొదటి ప్రోగ్రామ్.', '10 प्रोग्रामिंग भाषाएँ जिनकी माँग बने रहने की संभावना है, हर एक के साथ उसे चलाने वाला कंपाइलर, और एक पहला प्रोग्राम जो आप टाइप कर सकते हैं।'],
+  'Lesson': ['Lesson', 'పాఠం', 'पाठ'],
+  'Why it matters': ['Enduku mukhyam', 'ఎందుకు ముఖ్యం', 'यह क्यों ज़रूरी है'],
+  'Main compiler': ['Main compiler', 'ప్రధాన కంపైలర్', 'मुख्य कंपाइलर'],
+  'Install it': ['Install cheyandi', 'ఇన్‌స్టాల్ చేయండి', 'इंस्टॉल करें'],
+  'A first program': ['Modati program', 'మొదటి ప్రోగ్రామ్', 'पहला प्रोग्राम'],
+  'Compile and run': ['Compile chesi run cheyandi', 'కంపైల్ చేసి రన్ చేయండి', 'कंपाइल करके चलाएँ'],
+  'I have read this': ['Nenu idi chadivanu', 'నేను దీన్ని చదివాను', 'मैंने इसे पढ़ लिया'],
 };

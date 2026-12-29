@@ -1,0 +1,86 @@
+// Written lessons for the "Trending languages" path. The prose and code are in English
+// on purpose: compiler names, commands and code are the same in every language. Each
+// lesson names the language's main compiler or toolchain and shows how to run a first
+// program. This is an informed view of what is likely to stay in demand, not a promise.
+export const LESSONS = {
+  'lang-python': {
+    name: 'Python', tagline: 'The friendliest way in, and the language of AI and data.',
+    why: 'Python reads almost like English, so it is the usual first language. It runs artificial intelligence, data science, automation and the back end of many websites, and it is the most asked-for language in job ads.',
+    compiler: 'CPython — the reference interpreter from python.org. It turns your code into bytecode and runs it. PyPy is a faster alternative.',
+    install: 'sudo apt install python3      # or download from python.org',
+    hello: 'print("Hello, Tech Cookie!")',
+    run: 'python3 hello.py',
+  },
+  'lang-javascript': {
+    name: 'JavaScript', tagline: 'The language every web browser understands.',
+    why: 'JavaScript makes web pages interactive, and with Node.js it also runs servers. It is the most widely used language of all, so there is work everywhere.',
+    compiler: 'There is no separate compiler: engines such as V8 (in Chrome and Node.js) and SpiderMonkey (in Firefox) compile your code the moment it runs. Install Node.js from nodejs.org to run it outside a browser.',
+    install: 'sudo apt install nodejs       # or download from nodejs.org',
+    hello: 'console.log("Hello, Tech Cookie!");',
+    run: 'node hello.js',
+  },
+  'lang-typescript': {
+    name: 'TypeScript', tagline: 'JavaScript that catches mistakes before they run.',
+    why: 'TypeScript is JavaScript with type checks, so whole classes of bugs are caught as you type. It has become the default for serious web projects.',
+    compiler: 'tsc — the TypeScript compiler. It checks your types and turns .ts files into plain JavaScript. Runtimes like Deno and Bun can run TypeScript directly.',
+    install: 'npm install -g typescript',
+    hello: 'const message: string = "Hello, Tech Cookie!";\nconsole.log(message);',
+    run: 'tsc hello.ts && node hello.js',
+  },
+  'lang-rust': {
+    name: 'Rust', tagline: 'Fast and safe, with no garbage collector.',
+    why: 'Rust gives C-like speed while stopping whole families of memory bugs at compile time. It is moving into operating systems, browsers, tools and even the Linux kernel.',
+    compiler: 'rustc — the Rust compiler, built on LLVM. You usually drive it through Cargo, which also fetches libraries and builds projects.',
+    install: 'curl https://sh.rustup.rs -sSf | sh     # installs rustup, rustc and cargo',
+    hello: 'fn main() {\n    println!("Hello, Tech Cookie!");\n}',
+    run: 'rustc hello.rs && ./hello        # or: cargo run',
+  },
+  'lang-go': {
+    name: 'Go', tagline: 'Simple and quick, made for cloud services.',
+    why: 'Go is small, easy to read and compiles to a single fast program. It powers a lot of cloud and back-end software: Docker and Kubernetes are both written in it.',
+    compiler: 'The go toolchain (its compiler is called gc). One command builds a stand-alone program that needs nothing else to run.',
+    install: 'sudo apt install golang-go    # or download from go.dev',
+    hello: 'package main\nimport "fmt"\nfunc main() {\n    fmt.Println("Hello, Tech Cookie!")\n}',
+    run: 'go run hello.go               # or: go build hello.go',
+  },
+  'lang-java': {
+    name: 'Java', tagline: 'The workhorse of big companies and Android.',
+    why: 'Java has run banks, large systems and Android apps for decades. The job market is huge and steady, and the language keeps getting modern features.',
+    compiler: 'javac — the Java compiler in the JDK (for example OpenJDK). It turns code into bytecode that the Java Virtual Machine runs on any computer.',
+    install: 'sudo apt install default-jdk  # or get OpenJDK from adoptium.net',
+    hello: 'public class Hello {\n    public static void main(String[] args) {\n        System.out.println("Hello, Tech Cookie!");\n    }\n}',
+    run: 'javac Hello.java && java Hello',
+  },
+  'lang-csharp': {
+    name: 'C#', tagline: 'Games with Unity, Windows apps and more.',
+    why: 'C# is the language of the Unity game engine, Windows software and cross-platform back ends built with .NET. It is powerful and pleasant to write.',
+    compiler: 'Roslyn — the C# compiler, used through the .NET SDK and its dotnet command.',
+    install: 'sudo apt install dotnet-sdk-8.0   # or get it from dotnet.microsoft.com',
+    hello: 'Console.WriteLine("Hello, Tech Cookie!");',
+    run: 'dotnet run',
+  },
+  'lang-cpp': {
+    name: 'C++', tagline: 'Top speed for games, browsers and embedded chips.',
+    why: 'When every microsecond matters — games, browsers, trading systems, devices — C++ is the choice. Learning it teaches you how computers really work.',
+    compiler: 'GCC (the g++ command) and Clang (clang++) are the common free compilers; Microsoft ships MSVC on Windows.',
+    install: 'sudo apt install g++',
+    hello: '#include <iostream>\nint main() {\n    std::cout << "Hello, Tech Cookie!" << std::endl;\n}',
+    run: 'g++ hello.cpp -o hello && ./hello',
+  },
+  'lang-kotlin': {
+    name: 'Kotlin', tagline: 'The modern language for Android apps.',
+    why: 'Google recommends Kotlin for Android. It is cleaner and safer than old Java while working with all the same libraries.',
+    compiler: 'kotlinc — the Kotlin compiler. It targets the Java Virtual Machine, and Kotlin/Native can compile straight to a native program.',
+    install: 'sdk install kotlin            # using SDKMAN from sdkman.io',
+    hello: 'fun main() {\n    println("Hello, Tech Cookie!")\n}',
+    run: 'kotlinc hello.kt -include-runtime -d hello.jar && java -jar hello.jar',
+  },
+  'lang-swift': {
+    name: 'Swift', tagline: 'For iPhone, iPad and Mac apps.',
+    why: 'Swift is Apple\u2019s language for building apps on iPhone, iPad and Mac. It is fast, safe and now runs on Linux and servers too.',
+    compiler: 'swiftc — the Swift compiler, built on LLVM. It comes with Xcode on a Mac, or the toolchain from swift.org on Linux.',
+    install: '# Mac: install Xcode.   Linux: get the toolchain from swift.org',
+    hello: 'print("Hello, Tech Cookie!")',
+    run: 'swiftc hello.swift && ./hello    # or: swift hello.swift',
+  },
+};

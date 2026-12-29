@@ -1,6 +1,7 @@
 // The Learn section: the daily challenge, learning paths, quizzes and certificates.
 import { PATHS } from './paths.js';
 import { QUESTIONS } from './questions.js';
+import { LESSONS } from './lessons.js';
 import { LABS } from './labs.js';
 import { dayKey, dayNumber, streak } from './streak.js';
 import { esc } from './format.js';
@@ -70,8 +71,8 @@ export function createLearn(ui) {
     }
   }
 
-  const KIND = { video: 'Video', lab: 'Lab', quiz: 'Quiz' };
-  const stepTitle = (s) => (s.kind === 'video' ? tr(s.title) : s.kind === 'lab' ? tr(LABS.find((l) => l.id === s.id).title) : tr('Check what you learned'));
+  const KIND = { video: 'Video', lab: 'Lab', quiz: 'Quiz', read: 'Lesson' };
+  const stepTitle = (s) => (s.kind === 'video' ? tr(s.title) : s.kind === 'lab' ? tr(LABS.find((l) => l.id === s.id).title) : s.kind === 'read' ? LESSONS[s.id].name : tr('Check what you learned'));
   function path(id, wanted) {
     const p = PATHS.find((x) => x.id === id);
     const first = p.steps.findIndex((_, i) => !isDone(p, i));
@@ -105,6 +106,17 @@ export function createLearn(ui) {
     } else if (s.kind === 'lab') {
       const l = LABS.find((x) => x.id === s.id);
       body.innerHTML = `<p>${esc(tr(l.learn))}</p><a class="btn${isDone(p, now) ? '' : ' primary'}" href="#/lab/${l.id}?path=${p.id}">${isDone(p, now) ? tr('Open the lab again') : tr('Open the lab')}</a>`;
+    } else if (s.kind === 'read') {
+      const le = LESSONS[s.id];
+      const block = (label, text, pre) => `<h3 class="lesson-h">${tr(label)}</h3>${pre ? `<pre class="raw"><code>${esc(text)}</code></pre>` : `<p>${esc(text)}</p>`}`;
+      body.innerHTML = `<div class="lesson"><p class="lead">${esc(le.tagline)}</p>
+        ${block('Why it matters', le.why)}
+        ${block('Main compiler', le.compiler)}
+        ${block('Install it', le.install, true)}
+        ${block('A first program', le.hello, true)}
+        ${block('Compile and run', le.run, true)}</div>
+        ${isDone(p, now) ? '' : `<button type="button" class="btn primary" id="read-done">${tr('I have read this')}</button>`}`;
+      if ($('#read-done')) $('#read-done').onclick = (e) => { burst(e.target); complete(); e.target.remove(); $('#step-next').innerHTML = nextButton(); };
     } else {
       const list = QUESTIONS.filter((q) => q.quiz === s.id);
       let right = 0;

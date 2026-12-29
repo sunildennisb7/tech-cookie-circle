@@ -1,8 +1,10 @@
-// Learning paths. A step is a YouTube video, a lab (js/labs.js) or a quiz (js/questions.js).
+// Learning paths. A step is a YouTube video, a lab (js/labs.js), a quiz (js/questions.js)
+// or a written lesson (js/lessons.js).
 // Do not rename a path's id, and add new steps at the end: people's progress uses them.
 const video = (id, title) => ({ kind: 'video', id, title });
 const lab = (id) => ({ kind: 'lab', id });
 const quiz = (id) => ({ kind: 'quiz', id });
+const read = (id) => ({ kind: 'read', id });
 
 export const PATHS = [
   {
@@ -26,6 +28,14 @@ export const PATHS = [
     steps: [
       video('n6EYdx1LH8Y', 'What are phishing attacks'), lab('spot-the-phish'), video('k8aHnfUrSVQ', 'What is social engineering'), video('7qA_dQcGlCI', 'Strong password tricks'), quiz('safety-1'),
       video('LMIOcO964hA', 'How to protect your mobile'), video('W6lVgKBdkTY', 'What is a malware attack'), lab('read-the-traffic'), lab('where-was-it-taken'), quiz('safety-2'),
+    ],
+  },
+  {
+    id: 'languages', color: '#8b7bff', title: 'Trending languages for the next 5 years',
+    about: 'Ten programming languages likely to stay in demand, each with the compiler or toolchain that runs it, and a first program you can type.',
+    steps: [
+      read('lang-python'), read('lang-javascript'), read('lang-typescript'), read('lang-rust'), read('lang-go'),
+      read('lang-java'), read('lang-csharp'), read('lang-cpp'), read('lang-kotlin'), read('lang-swift'),
     ],
   },
   {

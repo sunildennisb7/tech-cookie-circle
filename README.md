@@ -4,7 +4,7 @@ A learning-only community that works on phones and computers, in three sections:
 
 - **Community**: people ask questions, share resources, vote up or down and reply to each other in threads. Moderators can review reports, delete posts and ban people.
 - **Blog**: only admins write; everyone can read.
-- **Learn**: a daily challenge with a streak, learning paths made of videos, quizzes and labs, and a certificate for each finished path.
+- **Learn**: a daily challenge with a streak, learning paths made of videos, quizzes, written lessons and labs, and a certificate for each finished path. One path, *Trending languages for the next 5 years*, covers ten languages and the compiler or toolchain that runs each (`js/lessons.js`).
 - Polls, topics to follow, a private saved list, and badges on profiles.
 - **Lab**: twenty guided hacking exercises on pretend computers that run entirely inside the visitor's browser, plus the **Open Range** — a simulated network of machines to hack through with real commands (scan, break in, capture flags and pivot from one box to the next).
 

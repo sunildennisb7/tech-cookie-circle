@@ -4,6 +4,7 @@ import { streak } from '../js/streak.js';
 import { PATHS } from '../js/paths.js';
 import { QUESTIONS } from '../js/questions.js';
 import { LABS } from '../js/labs.js';
+import { LESSONS } from '../js/lessons.js';
 
 test('streaks forgive one missed day a week', () => {
   const on = new Date(2026, 11, 30); // a Wednesday
@@ -26,6 +27,7 @@ test('paths point at real labs and quizzes', () => {
     if (step.kind === 'lab') assert(LABS.some((l) => l.id === step.id), step.id);
     if (step.kind === 'quiz') assert.equal(QUESTIONS.filter((q) => q.quiz === step.id).length, 4, step.id);
     if (step.kind === 'video') assert.match(step.id, /^[\w-]{11}$/);
+    if (step.kind === 'read') assert(LESSONS[step.id], step.id);
   }
   for (const q of QUESTIONS) assert.equal(new Set(q.options).size, q.options.length, q.id);
 });

@@ -18,6 +18,7 @@ const used = new Set([
   ...PATHS.flatMap((p) => [p.title, p.about, ...p.steps.map((s) => s.title).filter(Boolean)]), ...BADGES.flatMap((b) => [b.name, b.how]),
   // Options written as `code` or as a number stay as they are.
   ...QUESTIONS.flatMap((q) => [q.q, q.why, ...q.options.filter((o) => !/^(`.*`|\d+)$/.test(o))]), 'Learn', 'Lab', 'Quiz', 'Video',
+  'Lesson', 'Why it matters', 'Main compiler', 'Install it', 'A first program', 'Compile and run',
   ...TRACKS, ...LABS.flatMap((l) => [l.title, l.learn, l.task, l.hint, l.defend, l.level]), 'Sections',
   ...FLAGS.map((f) => f.label),
   ...TOPICS.map((t) => t.name), ...TYPES.flatMap((t) => [t.name, t.plural, t.hint]),
