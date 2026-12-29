@@ -48,7 +48,7 @@ const base = 'http://127.0.0.1:8080/' + (mode === 'live' ? '?emulator' : '?demo'
   await join(ann, 'Ann');
   await compose(ann, 'తెలుగు <b>loops</b> question', 'Why?<img src=x onerror="window.hacked=1">\n```\nfor i in range(3): print(i)\n```\nsee https://example.com/a.', 'https://youtu.be/dQw4w9WgXcQ');
   assert.equal(await ann.evaluate(() => window.hacked), undefined);
-  assert.equal(await ann.locator('#post img, #post b').count(), 0);
+  assert.equal(await ann.locator('#post img, #post h1 b, #post .text b').count(), 0);
   assert.equal(await ann.locator('#post iframe').count(), 1);
   const hash = await ann.evaluate(() => location.hash);
 
@@ -67,8 +67,16 @@ const base = 'http://127.0.0.1:8080/' + (mode === 'live' ? '?emulator' : '?demo'
     await bob.check('.check input');
     await bob.click('[data-form=profile] [type=submit]');
     await ann.waitForSelector('.comment:has-text("range")'); // arrives live on Ann's screen
-    await bob.click('#post-actions .helpful');
-    await ann.waitForSelector('#post-actions .helpful b');
+    await bob.click('#post-actions .vote.up');
+    await ann.waitForSelector('#post-actions .votes b:text-is("1")');
+    await ann.click('.comment .vote.up');
+    await bob.waitForSelector('.comment .votes b:text-is("1")');
+    await bob.click('#post-actions .vote.down');
+    await ann.waitForSelector('#post-actions .votes b:text-is("-1")');
+    await ann.click('.comment [data-act=reply]');
+    await ann.fill('.reply textarea', 'Nested thanks');
+    await ann.click('.reply [type=submit]');
+    await bob.waitForSelector('.nested .comment:has-text("Nested thanks")');
     await ann.click('[data-act=answer]');
     await bob.waitForSelector('.comment.best');
     await noSideways(bob);
@@ -98,9 +106,10 @@ const base = 'http://127.0.0.1:8080/' + (mode === 'live' ? '?emulator' : '?demo'
     await bob.click('.reply [type=submit]');
     await bob.waitForSelector('#toast:has-text("paused")');
     await ann.evaluate((h) => { location.hash = h; }, hash);
-    await ann.click('.comment [data-act=delete-comment]');
+    await ann.click('.comment:has-text("range") [data-act=delete-comment]');
     await ann.click('[data-form=confirm] [type=submit]');
-    await ann.waitForSelector('.comment', { state: 'detached' });
+    await ann.waitForSelector('.comment:has-text("range")', { state: 'detached' });
+    await ann.waitForSelector('.comment:has-text("Nested thanks")'); // its replies stay
     // Filters, sign out, sign back in.
     await ann.goto(base + '#/topic/python?type=question');
     await ann.waitForSelector('.card');

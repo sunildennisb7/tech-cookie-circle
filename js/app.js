@@ -4,6 +4,8 @@ import { MESSAGES } from './messages.js';
 import { calm, startSpace, warp, decode, arrive, burst, pulse, slideIn } from './motion.js';
 import { LANGUAGES, language, setLanguage, tr } from './i18n.js';
 import { esc, safeUrl, youtubeId, rich, plain, ago } from './format.js';
+import { createBlog } from './blog.js';
+import { createLab } from './lab.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const main = $('#main');
@@ -124,6 +126,7 @@ function applyLanguage() {
   $('.search input').placeholder = tr('Search posts');
   $('.search input').setAttribute('aria-label', tr('Search posts'));
   $('#language').setAttribute('aria-label', tr('Language'));
+  $('#sections').setAttribute('aria-label', tr('Sections'));
   $('#topics').setAttribute('aria-label', tr('Topics'));
   $('#tabbar').setAttribute('aria-label', tr('Main menu'));
 }
@@ -137,18 +140,31 @@ $('#language').addEventListener('change', (e) => {
   if (draft) $('.reply textarea').value = draft;
 });
 
+const SECTIONS = [
+  { id: 'community', href: '#/', name: 'Community', icon: 'M4 5h16v11H9l-5 4zM8 9h8M8 12h5' },
+  { id: 'blog', href: '#/blog', name: 'Blog', icon: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3' },
+  { id: 'lab', href: '#/lab', name: 'Lab', icon: 'M3 4h18v16H3zM7 9l3 3-3 3M12 15h5' },
+];
+const sectionOf = (page) => (['blog', 'write'].includes(page) ? 'blog' : page === 'lab' ? 'lab' : ['', 'topic', 'post'].includes(page) ? 'community' : '');
+const icon = (d) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
 function frame() {
   const { page, id } = route();
   const here = page === '' ? '' : page === 'topic' ? id : null;
   const item = (href, name, color, key) => `<a href="${href}"${here === key ? ' aria-current="page"' : ''} style="--c:${color}" data-topic="${key}">${esc(name)}</a>`;
   $('#topics').innerHTML = item('#/', tr('All topics'), 'var(--ink)', '') + TOPICS.map((t) => item(`#/topic/${t.id}`, tr(t.name), t.color, t.id)).join('');
 
+  const section = sectionOf(page);
+  $('.layout').classList.toggle('solo', section === 'blog' || section === 'lab');
+  const go = (s) => `<a href="${s.href}"${s.id === section ? ' aria-current="page"' : ''}>`;
+  $('#sections').innerHTML = SECTIONS.map((s) => `${go(s)}${tr(s.name)}</a>`).join('');
+
   $('#account').innerHTML = me?.name
     ? `<button class="btn primary" data-act="compose">${tr('New post')}</button>${bell()}<a class="avatar" href="#/me" aria-label="${tr('Your profile')}">${esc([...me.name][0].toUpperCase())}</a>`
     : `<button class="btn primary" data-act="join">${me ? tr('Finish joining') : tr('Join')}</button>`;
 
-  const tab = (href, name, key) => `<a href="${href}"${page === key ? ' aria-current="page"' : ''}>${name}</a>`;
-  $('#tabbar').innerHTML = `${tab('#/', tr('Home'), '')}<button data-act="compose">${tr('New post')}</button>${tab('#/me', tr('Profile'), 'me')}`;
+  const tabs = SECTIONS.map((s) => `${go(s)}${icon(s.icon)}<span>${tr(s.name)}</span></a>`);
+  $('#tabbar').innerHTML = `${tabs[0]}${tabs[1]}<button data-act="compose" aria-label="${tr('New post')}">${icon('M12 5v14M5 12h14')}</button>${tabs[2]}<a href="#/me"${page === 'me' ? ' aria-current="page"' : ''}>${icon('M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-5 4-6 8-6s8 1 8 6')}<span>${tr('Profile')}</span></a>`;
 
   $('#side').innerHTML = `
     <section><h2>${tr('House rules')}</h2><ol>${RULES.map((r) => `<li>${esc(tr(r))}</li>`).join('')}</ol></section>
@@ -263,7 +279,7 @@ function hero() {
     ? `<h1>${tr('What are you learning today, {name}?', { name: `<em>${esc(me.name)}</em>` })}</h1><p>${tr('Ask a question, share what helped you, or log today’s progress.')}</p>`
     : `<h1>${tr('Learn ethical hacking. *Together.*').replace(/\*(.+?)\*/, '<em>$1</em>')}</h1>
       <p>${tr('A free community for ethical hacking, Kali Linux, Python and cyber safety. Ask in any language you like.')}</p>
-      <div class="row"><button class="btn primary big" data-act="join">${tr('Join free')}</button><a class="btn big" href="#/?type=question">${tr('Browse questions')}</a></div>`;
+      <div class="row"><button class="btn primary big" data-act="join">${tr('Join free')}</button><a class="btn big" href="#/lab">${tr('Enter the lab')}</a></div>`;
   if (heroShown !== html) {
     heroShown = html;
     $('#hero-text').innerHTML = html;
@@ -302,7 +318,7 @@ if (!calm && matchMedia('(hover: hover)').matches) {
 }
 // A ring opens wherever a button or link-button is pressed.
 document.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('button, .btn, .tabbar a, .topics a, .filters a')) pulse(e.clientX, e.clientY);
+  if (e.target.closest('button, .btn, .tabbar a, .sections a, .topics a, .filters a')) pulse(e.clientX, e.clientY);
 }, { passive: true });
 
 /* ---------- pieces ---------- */
@@ -312,9 +328,13 @@ function loading(tag, text = tr('Loading…')) { return `<${tag} class="loading"
 
 const person = (x) => `<a href="#/user/${encodeURIComponent(x.uid)}">${esc(x.name)}</a>${teachers.has(x.uid) ? ` <span class="teacher">${tr('Teacher')}</span>` : ''}`;
 const meta = (p) => `<p class="meta"><a class="topic" href="#/topic/${esc(p.topic)}">${esc(tr(topicOf(p.topic).name))}</a> ${person(p)} <time>${ago(p.createdAt)}</time></p>`;
-const helpfulButton = (p) => {
-  const on = me && p.helpful.includes(me.uid);
-  return `<button class="helpful" id="h-${esc(p.id)}" data-act="helpful" data-id="${esc(p.id)}" data-on="${on ? 1 : ''}" aria-pressed="${!!on}">${tr('Helpful')}${p.helpful.length ? ` <b>${p.helpful.length}</b>` : ''}</button>`;
+// Votes are stored as two lists of people: `helpful` (up) and `down`.
+const score = (x) => (x.helpful || []).length - (x.down || []).length;
+const votes = (x, cid = '') => {
+  const mine = !me ? '' : (x.helpful || []).includes(me.uid) ? 'up' : (x.down || []).includes(me.uid) ? 'down' : '';
+  const button = (dir, name, path) => `<button class="vote ${dir}" id="${dir}-${esc(x.id)}" data-act="vote" data-dir="${dir}" data-mine="${mine}" data-id="${esc(cid ? '' : x.id)}" data-cid="${esc(cid)}" aria-pressed="${mine === dir}" aria-label="${name}">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="${path}" fill="currentColor"/></svg></button>`;
+  return `<span class="votes">${button('up', tr('Upvote'), 'M12 4l9 10h-5v6H8v-6H3z')}<b>${score(x)}</b>${button('down', tr('Downvote'), 'M12 20l9-10h-5V4H8v6H3z')}</span>`;
 };
 const replies = (p) => {
   const n = p.commentCount;
@@ -328,7 +348,7 @@ const card = (p) => {
     <h2><a href="#/post/${esc(p.id)}">${esc(p.title)}</a></h2>
     ${text ? `<p class="excerpt">${esc(text.slice(0, 220))}${text.length > 220 ? '…' : ''}</p>` : ''}
     ${meta(p)}
-    <div class="row">${helpfulButton(p)}<a class="replies" href="#/post/${esc(p.id)}">${replies(p)}</a></div>
+    <div class="row">${votes(p)}<a class="replies" href="#/post/${esc(p.id)}">${replies(p)}</a></div>
   </li>`;
 };
 
@@ -342,29 +362,47 @@ const failed = (el) => (e) => { el.innerHTML = `<p class="empty">${esc(explain(e
 
 /* ---------- pages ---------- */
 
+const SORTS = [{ id: 'hot', name: 'Hot' }, { id: 'new', name: 'New' }, { id: 'top', name: 'Top' }];
+const TOP_SIZE = 100;
+// Hot mixes votes and replies with age: ten times the votes is worth half a day.
+const heat = (p) => Math.sign(score(p)) * Math.log10(Math.max(1, Math.abs(score(p)) + p.commentCount)) + p.createdAt / 45000000;
+const ORDER = { hot: (a, b) => heat(b) - heat(a), new: (a, b) => b.createdAt - a.createdAt, top: (a, b) => score(b) - score(a) || b.createdAt - a.createdAt };
+
 function feedPage(topic, params) {
   const type = params.get('type') || '';
   const q = (params.get('q') || '').trim().toLowerCase();
+  const sort = SORTS.some((s) => s.id === params.get('sort')) ? params.get('sort') : 'hot';
   const t = topic && topicOf(topic);
   const base = topic ? `#/topic/${topic}` : '#/';
+  const link = (type2, sort2) => { const s = new URLSearchParams({ ...(type2 && { type: type2 }), ...(sort2 !== 'hot' && { sort: sort2 }) }).toString(); return base + (s && `?${s}`); };
   main.innerHTML = `
     ${q ? `<h1>${tr('Results for “{q}”', { q: esc(q) })}</h1>` : t ? `<h1 class="topic-title" style="--c:${t.color}">${cube}<span>${esc(tr(t.name))}</span></h1>` : ''}
     ${q ? `<p class="quiet">${tr('Looking through the latest {n} posts.', { n: SEARCH_SIZE })} <a href="#/">${tr('Clear search')}</a></p>`
-      : `<div class="filters">${[{ id: '', plural: 'Everything' }, ...TYPES].map((x) => `<a href="${base}${x.id ? `?type=${x.id}` : ''}"${x.id === type ? ' aria-current="true"' : ''}>${tr(x.plural)}</a>`).join('')}</div>`}
+      : `<div class="filters">${[{ id: '', plural: 'Everything' }, ...TYPES].map((x) => `<a href="${link(x.id, sort)}"${x.id === type ? ' aria-current="true"' : ''}>${tr(x.plural)}</a>`).join('')}</div>
+      <div class="sorts" role="group" aria-label="${tr('Sort posts')}">${SORTS.map((s) => `<a href="${link(type, s.id)}"${s.id === sort ? ' aria-current="true"' : ''}>${tr(s.name)}</a>`).join('')}
+        ${sort === 'top' ? `<span class="quiet">${tr('From the newest {n} posts', { n: TOP_SIZE })}</span>` : ''}</div>`}
     <ul class="feed" id="feed">${loading('li', tr('Loading posts…'))}</ul>
     <button class="btn wide" id="more" hidden>${tr('Show older posts')}</button>`;
   const list = $('#feed');
   const more = $('#more');
   decode($('h1 > span:not(.cube)', main) || $('h1', main));
-  let max = q ? SEARCH_SIZE : PAGE;
+  let max = q ? SEARCH_SIZE : sort === 'top' ? TOP_SIZE : PAGE;
+  let order = null; // set once per load, so posts do not jump while people vote
   let first = true;
   let stop = () => {};
   const load = () => {
     stop();
+    order = null;
     stop = store.watchFeed({ feed: topic || type, max }, (posts, hasMore) => {
       // With both a topic and a type chosen, the type is filtered here.
       const shown = posts.filter((p) => (!type || p.type === type)
         && (!q || `${p.title} ${p.body} ${p.name} ${topicOf(p.topic).name} ${tr(topicOf(p.topic).name)}`.toLowerCase().includes(q)));
+      if (!q) {
+        const fresh = order ? shown.filter((p) => !order.has(p.id)).sort(ORDER.new) : [];
+        const known = order ? shown.filter((p) => order.has(p.id)).sort((a, b) => order.get(a.id) - order.get(b.id)) : shown.sort(ORDER[sort]);
+        shown.splice(0, shown.length, ...fresh, ...known);
+        order = new Map(shown.map((p, i) => [p.id, i]));
+      }
       paint(list, shown.map(card).join('') || `<li class="empty">${q ? tr('No posts match. Try another word, or ask it as a question.')
         : hasMore ? tr('None in the newest posts. Older posts may have some.') : tr('Nothing here yet. Be the first to post.')}</li>`);
       if (first && !calm) {
@@ -372,7 +410,7 @@ function feedPage(topic, params) {
         list.classList.add('enter');
         setTimeout(() => list.classList.remove('enter'), 1200);
       }
-      more.hidden = !!q || !hasMore;
+      more.hidden = !!q || !hasMore || sort === 'top';
     }, failed(list));
   };
   more.onclick = () => { max += PAGE; load(); };
@@ -384,6 +422,7 @@ function postPage(id) {
   main.innerHTML = `<article id="post">${loading('p')}</article>
     <section id="comments" aria-label="${tr('Replies')}"></section>
     <form data-form="comment" class="reply" hidden>
+      <p class="replying" id="replying" hidden><span></span><button type="button" class="link" data-act="reply-cancel">${tr('Cancel')}</button></p>
       <label><span id="reply-label">${tr('Your reply')}</span><textarea name="body" rows="4" required maxlength="3000"></textarea>
         <small>${tr('Put code between three backticks:')} \`\`\`code\`\`\`</small></label>
       <p class="error" role="alert"></p><button type="submit" class="btn primary">${tr('Send')}</button>
@@ -393,23 +432,42 @@ function postPage(id) {
   const form = $('form', main);
   let post = null;
   let comments = null;
+  const rank = new Map();
   let seen = null; // replies already on screen, so that new ones can make an entrance
   let video = '';
   const drawComments = () => {
     if (!post || !comments) return;
     const canMark = isMine(post) && post.type === 'question' && !me.isBanned;
-    const sorted = [...comments].sort((a, b) => (b.id === post.answerId) - (a.id === post.answerId));
-    paint(list, `<h2>${comments.length ? replies({ ...post, commentCount: comments.length }) : tr('No replies yet')}</h2>` + sorted.map((c) => `
+    // The best replies come first, but the order is only worked out once per reply,
+    // so nothing jumps around while people vote.
+    for (const c of comments) if (!rank.has(c.id)) rank.set(c.id, seen ? -1e6 : score(c));
+    const ids = new Set(comments.map((c) => c.id));
+    const under = new Map();
+    for (const c of comments) {
+      const parent = ids.has(c.parent) ? c.parent : '';
+      under.set(parent, [...(under.get(parent) || []), c]);
+    }
+    const best = (c) => c.id === post.answerId || (under.get(c.id) || []).some(best);
+    const branch = (parent, depth) => (under.get(parent) || [])
+      .sort((a, b) => best(b) - best(a) || rank.get(b.id) - rank.get(a.id) || a.createdAt - b.createdAt)
+      .map((c) => {
+        const inside = branch(c.id, depth + 1);
+        return `<div class="thread">${one(c)}${inside && `<div class="${depth < 4 ? 'nested' : ''}">${inside}</div>`}</div>`;
+      }).join('');
+    const one = (c) => `
       <div class="comment${c.id === post.answerId ? ' best' : ''}${seen && !seen.has(c.id) ? ' new' : ''}">
         ${c.id === post.answerId ? `<p class="solved">${tr('Marked as the answer')}</p>` : ''}
         <p class="meta">${person(c)} <time>${ago(c.createdAt)}</time></p>
         <div class="text">${rich(c.body)}</div>
         <div class="row">
+          ${votes(c, c.id)}
+          <button class="link" id="r-${esc(c.id)}" data-act="reply" data-cid="${esc(c.id)}">${tr('Reply')}</button>
           ${canMark ? `<button class="link" id="a-${esc(c.id)}" data-act="answer" data-cid="${esc(c.id)}">${c.id === post.answerId ? tr('Remove answer mark') : tr('Mark as the answer')}</button>` : ''}
           ${isMine(c) || me?.isAdmin ? `<button class="link" data-act="delete-comment" data-cid="${esc(c.id)}">${tr('Delete')}</button>` : ''}
           ${isMine(c) ? '' : `<button class="link" data-act="report" data-cid="${esc(c.id)}">${tr('Report')}</button>`}
         </div>
-      </div>`).join(''));
+      </div>`;
+    paint(list, `<h2>${comments.length ? replies({ ...post, commentCount: comments.length }) : tr('No replies yet')}</h2>${branch('', 1)}`);
     if (!seen || comments.some((c) => !seen.has(c.id))) {
       seen = new Set(comments.map((c) => c.id));
     }
@@ -430,7 +488,7 @@ function postPage(id) {
       $('#post-link').innerHTML = (vid ? `<iframe src="https://www.youtube-nocookie.com/embed/${vid}" title="${tr('Video')}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen"></iframe>` : '')
         + `<p><a class="out" href="${esc(url)}" target="_blank" rel="noopener nofollow ugc">${tr('Open {site}', { site: esc(new URL(url).hostname) })}</a></p>`;
     }
-    paint($('#post-actions'), `${helpfulButton(p)}<button class="link" data-act="share">${tr('Copy link')}</button>
+    paint($('#post-actions'), `${votes(p)}<button class="link" data-act="share">${tr('Copy link')}</button>
       ${isMine(p) || me?.isAdmin ? `<button class="link" data-act="delete-post">${tr('Delete')}</button>` : ''}
       ${isMine(p) ? '' : `<button class="link" data-act="report">${tr('Report')}</button>`}`);
     $('#reply-label').textContent = p.type === 'question' ? tr('Your answer') : tr('Your reply');
@@ -449,7 +507,12 @@ function postPage(id) {
   }, failed(box)));
   stops.push(store.watchComments(id, (c) => { comments = c; drawComments(); }, failed(list)));
   redraw = () => { if (post) { drawPost(); drawComments(); } };
-  current = { id, post: () => post, comments: () => comments || [] };
+  const replyTo = (c) => {
+    current.parent = c?.id || '';
+    $('#replying').hidden = !c;
+    if (c) { $('#replying span').textContent = tr('Replying to {name}', { name: c.name }); form.elements.body.focus(); form.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' }); }
+  };
+  current = { id, replyTo, parent: '', post: () => post, comments: () => comments || [] };
   seePost();
 }
 
@@ -459,10 +522,10 @@ async function userPage(uid) {
   const [profile, posts] = await Promise.all([mine ? me : store.getProfile(uid), store.userPosts(uid)]);
   if (turn !== viewNumber) return;
   if (!profile) { main.innerHTML = `<p class="empty">${tr('This person was not found.')}</p>`; return; }
-  const helped = posts.reduce((n, p) => n + p.helpful.length, 0);
+  const points = posts.reduce((n, p) => n + score(p), 0);
   main.innerHTML = `<h1>${esc(profile.name)}${teachers.has(uid) ? ` <span class="teacher">${tr('Teacher')}</span>` : ''}</h1>
     ${profile.bio ? `<p class="bio">${esc(profile.bio)}</p>` : ''}
-    <p class="quiet">${tr('Posts: {n}', { n: posts.length })} · ${tr('Helpful marks: {n}', { n: helped })}</p>
+    <p class="quiet">${tr('Posts: {n}', { n: posts.length })} · ${tr('Points: {n}', { n: points })}</p>
     ${mine ? `<div class="row"><button class="btn" data-act="edit-profile">${tr('Edit profile')}</button><button class="btn" data-act="signout">${tr('Sign out')}</button></div>` : ''}
     ${me?.isAdmin && !mine ? `<div class="row"><button class="btn" data-act="ban" data-uid="${esc(uid)}" data-name="${esc(profile.name)}">${tr('Ban this person')}</button></div>` : ''}
     ${mine && me.isAdmin ? `<p><a href="#/reports">${tr('Review reports')}</a></p>` : ''}
@@ -481,6 +544,10 @@ async function reportsPage() {
     <h2>${tr('Banned people')}</h2><ul class="plain">${bans.map((b) => `<li>${esc(b.name)} <button class="link" data-act="unban" data-uid="${esc(b.uid)}">${tr('Unban')}</button></li>`).join('') || `<li class="quiet">${tr('Nobody is banned.')}</li>`}</ul>`;
 }
 
+const ui = { $, main, store, paint, loading, decode, explain, friendly, toast, setTitle, confirmDialog, render: () => render(), get me() { return me; } };
+const blog = createBlog(ui);
+const lab = createLab(ui);
+
 let current = null;
 let redraw = null;
 function render() {
@@ -489,12 +556,26 @@ function render() {
   current = null;
   redraw = null;
   viewNumber += 1;
+  const turn = viewNumber;
+  const here = () => turn === viewNumber;
   setTitle('');
   const { page, id, params } = route();
   $('.search input').value = params.get('q') || '';
   frame();
   if (page === 'post' && /^[\w-]+$/.test(id)) postPage(id);
-  else if (page === 'topic' && TOPICS.some((t) => t.id === id)) feedPage(id, params);
+  else if (page === 'lab') {
+    if (!lab.has(id)) lab.list();
+    else {
+      const stop = lab.open(id);
+      if (stop) stops.push(stop);
+      redraw = () => {}; // signing in must not restart the exercise
+    }
+  } else if (page === 'blog') {
+    if (id) blog.article(id, here); else stops.push(blog.list());
+  } else if (page === 'write') {
+    if (!userReady) main.innerHTML = loading('p');
+    else blog.write(id, params.get('draft') || '', here).then((open) => { if (open && here()) redraw = () => { if (!me?.isAdmin) render(); }; });
+  } else if (page === 'topic' && TOPICS.some((t) => t.id === id)) feedPage(id, params);
   else if (page === 'user' || page === 'me' || page === 'reports' || page === 'inbox') {
     main.innerHTML = loading('p');
     if (page !== 'user' && !userReady) return;
@@ -558,10 +639,19 @@ const ACTIONS = {
   signout: () => store.signOut().then(closeDialog),
   'edit-profile': nameDialog,
   compose: () => needMember(composeDialog),
-  helpful: (b) => needMember(() => {
-    if (!b.dataset.on) burst(b);
-    store.setHelpful(b.dataset.id, !b.dataset.on).catch(showError);
-  }),
+  vote: (b) => {
+    const { id, cid, dir, mine } = b.dataset;
+    const post = id || current.id;
+    needMember(() => {
+      const next = mine === dir ? '' : dir;
+      if (next === 'up') burst(b);
+      store.vote({ id: post, cid, dir: next, wasDown: mine === 'down' })
+        .catch((e) => (e.code === 'permission-denied' ? toast(tr(MESSAGES['rules-old'])) : showError(e)));
+    });
+  },
+  reply: (b) => current.replyTo(current.comments().find((c) => c.id === b.dataset.cid)),
+  'reply-cancel': () => current.replyTo(null),
+  'delete-article': (b) => blog.remove(b.dataset.id),
   answer: (b) => {
     if (current.post().answerId !== b.dataset.cid) burst(b, 34);
     store.setAnswer(current.post(), current.post().answerId === b.dataset.cid ? null : current.comments().find((c) => c.id === b.dataset.cid)).catch(showError);
@@ -583,7 +673,7 @@ const ACTIONS = {
     <label>${tr('What is wrong?')}<select name="reason">${REPORT_REASONS.map((r) => `<option value="${esc(r)}">${esc(tr(r))}</option>`).join('')}</select></label>
     <p class="error" role="alert"></p><button type="submit" class="btn primary wide">${tr('Send report')}</button></form>`)),
   'close-report': (b) => store.closeReport(b.dataset.id).then(render, showError),
-  ban: (b) => confirmDialog(tr('Ban {name}?', { name: b.dataset.name }), tr('They will be able to read but not post, reply or mark things helpful. You can undo this on the Reports page.'), tr('Ban'), async () => {
+  ban: (b) => confirmDialog(tr('Ban {name}?', { name: b.dataset.name }), tr('They will be able to read but not post, reply or vote. You can undo this on the Reports page.'), tr('Ban'), async () => {
     await store.setBan(b.dataset.uid, b.dataset.name, true);
     toast(tr('Banned'));
   }),
@@ -618,6 +708,8 @@ const FORMS = {
     closeDialog();
     toast(tr('Thank you. A moderator will look at it.'));
   },
+  article: () => blog.submit(),
+  flag: (form, f) => lab.submit(form, f),
   async confirm() { await confirmWork(); closeDialog(); },
 };
 document.addEventListener('submit', (e) => {
@@ -630,7 +722,12 @@ document.addEventListener('submit', (e) => {
   } else if (form.dataset.form === 'comment') {
     const body = f.body.trim();
     const here = current;
-    if (body) needMember(() => submit(form, async () => { await store.addComment(here.post(), here.comments(), body); form.reset(); }));
+    if (body) needMember(() => submit(form, async () => { 
+      const parent = here.comments().some((c) => c.id === here.parent) ? here.parent : '';
+      try { await store.addComment(here.post(), here.comments(), body, parent); } catch (e2) { throw parent && e2.code === 'permission-denied' ? friendly(tr(MESSAGES['rules-old'])) : e2; }
+      form.reset();
+      if (current === here) here.replyTo(null);
+    }));
   } else submit(form, () => FORMS[form.dataset.form](form, f));
 });
 
@@ -642,6 +739,7 @@ store.onUser((u) => {
   me = u;
   userReady = true;
   followInbox();
+  lab.follow(me?.name ? me.uid : '');
   frame();
   if (`${me?.uid}|${me?.isAdmin}|${me?.name}` !== before || first) {
     // Keep a half-written reply: a post page only repaints its own parts.

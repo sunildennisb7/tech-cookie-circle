@@ -98,17 +98,23 @@ export function createStore(config, { emulator = false } = {}) {
       return ref.id;
     },
     deletePost: (id) => fb.deleteDoc(postRef(id)),
-    setHelpful: (id, on) => fb.updateDoc(postRef(id), { helpful: on ? fb.arrayUnion(me.uid) : fb.arrayRemove(me.uid) }),
+    // dir is 'up', 'down' or '' to take the vote back. cid is '' when voting on the post itself.
+    vote({ id, cid, dir, wasDown }) {
+      const change = { helpful: dir === 'up' ? fb.arrayUnion(me.uid) : fb.arrayRemove(me.uid) };
+      if (dir === 'down') change.down = fb.arrayUnion(me.uid);
+      else if (wasDown) change.down = fb.arrayRemove(me.uid);
+      return fb.updateDoc(cid ? commentRef(id, cid) : postRef(id), change);
+    },
     // `answer` is the chosen comment, or null to remove the mark.
     async setAnswer(post, answer) {
       await fb.updateDoc(postRef(post.id), { answerId: answer?.id || '' });
       if (answer && answer.uid !== me.uid) notify(answer.uid, { kind: 'answer', postId: post.id, commentId: answer.id, title: post.title });
     },
-    async addComment(post, comments, body) {
+    async addComment(post, comments, body, parent = '') {
       const { id } = post;
       const ref = fb.doc(fb.collection(db, 'posts', id, 'comments'));
       const b = fb.writeBatch(db);
-      b.set(ref, { uid: me.uid, name: me.name, body, createdAt: fb.serverTimestamp() });
+      b.set(ref, { uid: me.uid, name: me.name, body, createdAt: fb.serverTimestamp(), ...(parent && { parent }) });
       b.update(postRef(id), { commentCount: fb.increment(1), lastComment: ref.id });
       await b.commit();
       const item = { postId: id, commentId: ref.id, title: post.title };
@@ -128,6 +134,41 @@ export function createStore(config, { emulator = false } = {}) {
       b.update(postRef(post.id), change);
       await b.commit();
     },
+
+    watchBlog: (max, cb, onError) => fb.onSnapshot(
+      fb.query(fb.collection(db, 'blog'), fb.orderBy('createdAt', 'desc'), fb.limit(max)),
+      (s) => cb(s.docs.map(read), s.size === max), onError),
+    async getArticle(id) {
+      const s = await fb.getDoc(fb.doc(db, 'blog', id));
+      return s.exists() ? read(s) : null;
+    },
+    async listDrafts() {
+      const s = await fb.getDocs(fb.query(fb.collection(db, 'drafts'), fb.orderBy('updatedAt', 'desc'), fb.limit(50)));
+      return s.docs.map((d) => ({ ...d.data(), id: d.id }));
+    },
+    async saveDraft(id, fields) {
+      const ref = id ? fb.doc(db, 'drafts', id) : fb.doc(fb.collection(db, 'drafts'));
+      await fb.setDoc(ref, { ...fields, updatedAt: fb.serverTimestamp() });
+      return ref.id;
+    },
+    deleteDraft: (id) => fb.deleteDoc(fb.doc(db, 'drafts', id)),
+    async publishArticle(draftId, fields) {
+      const ref = fb.doc(fb.collection(db, 'blog'));
+      const now = fb.serverTimestamp();
+      const b = fb.writeBatch(db);
+      b.set(ref, { uid: me.uid, name: me.name, ...fields, createdAt: now, updatedAt: now });
+      if (draftId) b.delete(fb.doc(db, 'drafts', draftId));
+      await b.commit();
+      return ref.id;
+    },
+    updateArticle: (id, fields) => fb.updateDoc(fb.doc(db, 'blog', id), { ...fields, updatedAt: fb.serverTimestamp() }),
+    deleteArticle: (id) => fb.deleteDoc(fb.doc(db, 'blog', id)),
+
+    async getLabDone() {
+      const s = await fb.getDoc(fb.doc(db, 'users', me.uid, 'lab', 'progress'));
+      return s.data()?.done || [];
+    },
+    saveLabDone: (done) => fb.setDoc(fb.doc(db, 'users', me.uid, 'lab', 'progress'), { done }),
 
     watchInbox: (cb, onError) => fb.onSnapshot(
       fb.query(fb.collection(db, 'users', me.uid, 'inbox'), fb.orderBy('createdAt', 'desc'), fb.limit(30)),

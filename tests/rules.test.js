@@ -11,9 +11,9 @@ const post = (uid, name, over = {}) => ({
   createdAt: serverTimestamp(), feeds: { python: serverTimestamp(), question: serverTimestamp() },
   helpful: [], commentCount: 0, lastComment: '', answerId: '', ...over,
 });
-const comment = (d, uid, name, id, { count = 1, bump = true } = {}) => {
+const comment = (d, uid, name, id, { count = 1, bump = true, extra = {} } = {}) => {
   const b = writeBatch(d);
-  b.set(doc(d, 'posts/p/comments', id), { uid, name, body: 'hi', createdAt: serverTimestamp() });
+  b.set(doc(d, 'posts/p/comments', id), { uid, name, body: 'hi', createdAt: serverTimestamp(), ...extra });
   if (bump) b.update(doc(d, 'posts/p'), { commentCount: increment(count), lastComment: id });
   return b.commit();
 };
@@ -127,4 +127,48 @@ test('profiles', async () => {
   await no(setDoc(doc(db('new'), 'users/ann'), { name: 'Hacked', bio: '' }));
   await no(setDoc(doc(db('new'), 'users/new'), { name: 'Newbie', bio: '', admin: true }));
   await ok(getDoc(doc(db(), 'users/ann')));
+});
+test('votes go one way, and only for yourself', async () => {
+  await ok(comment(db('bob'), 'bob', 'Bob', 'c1'));
+  await ok(comment(db('bob'), 'bob', 'Bob', 'c2', { extra: { parent: 'c1' } }));
+  await no(comment(db('bob'), 'bob', 'Bob', 'c3', { extra: { parent: 5 } }));
+  await no(comment(db('bob'), 'bob', 'Bob', 'c3', { extra: { helpful: ['bob', 'x'] } }));
+  for (const path of ['posts/p', 'posts/p/comments/c1']) {
+    const x = doc(db('bob'), path);
+    await no(updateDoc(x, { down: arrayUnion('ann') }));
+    await ok(updateDoc(x, { helpful: arrayRemove('bob'), down: arrayUnion('bob') }));
+    await no(updateDoc(x, { helpful: arrayUnion('bob') })); // both ways at once
+    await ok(updateDoc(x, { helpful: arrayUnion('bob'), down: arrayRemove('bob') }));
+    await no(updateDoc(doc(db('ann'), path), { helpful: arrayRemove('bob') }));
+    await no(updateDoc(doc(db('ann'), path), { down: ['ann', 'boss'] }));
+    await no(updateDoc(doc(db('bad'), path), { down: arrayUnion('bad') }));
+    await no(updateDoc(doc(db(), path), { down: arrayUnion('x') }));
+  }
+  await no(updateDoc(doc(db('bob'), 'posts/p/comments/c1'), { body: 'changed' }));
+});
+test('only admins write the blog', async () => {
+  const article = (uid, name, over = {}) => ({ uid, name, title: 'Hello there', summary: '', cover: '', body: 'Text', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...over });
+  const fields = { title: 'New title', summary: '', cover: 'https://example.com/a.png', body: 'x', updatedAt: serverTimestamp() };
+  await no(setDoc(doc(db('ann'), 'blog/a'), article('ann', 'Ann')));
+  await no(setDoc(doc(db('boss'), 'blog/a'), article('ann', 'Ann')));
+  await no(setDoc(doc(db('boss'), 'blog/a'), article('boss', 'Boss', { cover: 'javascript:alert(1)' })));
+  await no(setDoc(doc(db('boss'), 'blog/a'), article('boss', 'Boss', { extra: 1 })));
+  await ok(setDoc(doc(db('boss'), 'blog/a'), article('boss', 'Boss')));
+  await ok(getDoc(doc(db(), 'blog/a')));
+  await no(updateDoc(doc(db('ann'), 'blog/a'), fields));
+  await no(updateDoc(doc(db('boss'), 'blog/a'), { ...fields, uid: 'ann' }));
+  await ok(updateDoc(doc(db('boss'), 'blog/a'), fields));
+  await no(deleteDoc(doc(db('ann'), 'blog/a')));
+  await ok(deleteDoc(doc(db('boss'), 'blog/a')));
+  await no(setDoc(doc(db('ann'), 'drafts/d'), fields));
+  await ok(setDoc(doc(db('boss'), 'drafts/d'), fields));
+  await no(getDocs(collection(db('ann'), 'drafts')));
+  await ok(getDocs(collection(db('boss'), 'drafts')));
+});
+test('lab progress is private', async () => {
+  await ok(setDoc(doc(db('ann'), 'users/ann/lab/progress'), { done: ['hidden-file'] }));
+  await no(setDoc(doc(db('ann'), 'users/ann/lab/progress'), { done: ['x'], extra: 1 }));
+  await no(setDoc(doc(db('bob'), 'users/ann/lab/progress'), { done: [] }));
+  await no(getDoc(doc(db('bob'), 'users/ann/lab/progress')));
+  await ok(getDoc(doc(db('ann'), 'users/ann/lab/progress')));
 });

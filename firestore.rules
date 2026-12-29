@@ -17,6 +17,45 @@ service cloud.firestore {
     function myName() { return get(/databases/$(db)/documents/users/$(me())).data.name; }
     function text(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
 
+    // A person can add or remove only their own vote, and vote only one way.
+    function onlyOwnVote() {
+      let up = resource.data.get('helpful', []);
+      let down = resource.data.get('down', []);
+      let newUp = request.resource.data.get('helpful', []);
+      let newDown = request.resource.data.get('down', []);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['helpful', 'down'])
+        && newUp.size() == newUp.toSet().size() && newDown.size() == newDown.toSet().size()
+        && newUp.toSet().difference(up.toSet()).hasOnly([me()])
+        && up.toSet().difference(newUp.toSet()).hasOnly([me()])
+        && newDown.toSet().difference(down.toSet()).hasOnly([me()])
+        && down.toSet().difference(newDown.toSet()).hasOnly([me()])
+        && !(me() in newUp && me() in newDown);
+    }
+
+    // The blog: everyone reads, only admins write.
+    function validArticle(a) {
+      return a.keys().hasOnly(['uid', 'name', 'title', 'summary', 'cover', 'body', 'createdAt', 'updatedAt'])
+        && text(a.title, 3, 140) && text(a.summary, 0, 300) && text(a.body, 1, 60000)
+        && text(a.cover, 0, 500) && (a.cover == '' || a.cover.matches('https://.+'))
+        && a.updatedAt == request.time;
+    }
+    match /blog/{id} {
+      allow read: if true;
+      allow create: if isAdmin() && isMember() && validArticle(request.resource.data)
+        && request.resource.data.uid == me() && request.resource.data.name == myName()
+        && request.resource.data.createdAt == request.time;
+      allow update: if isAdmin() && validArticle(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title', 'summary', 'cover', 'body', 'updatedAt']);
+      allow delete: if isAdmin();
+    }
+    match /drafts/{id} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['title', 'summary', 'cover', 'body', 'updatedAt'])
+        && text(request.resource.data.title, 0, 140) && text(request.resource.data.summary, 0, 300)
+        && text(request.resource.data.cover, 0, 500) && text(request.resource.data.body, 0, 60000);
+    }
+
     match /users/{uid} {
       allow read: if true;
       allow create, update: if signedIn() && me() == uid
@@ -25,6 +64,14 @@ service cloud.firestore {
         && request.resource.data.keys().hasAll(['name', 'bio'])
         && text(request.resource.data.name, 2, 40)
         && text(request.resource.data.bio, 0, 300);
+
+      // Which labs this person has solved. Only they can see it.
+      match /lab/progress {
+        allow read: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && me() == uid
+          && request.resource.data.keys().hasOnly(['done'])
+          && request.resource.data.done is list && request.resource.data.done.size() <= 200;
+      }
 
       // Notifications. Only their owner can read them. Someone else can add one only
       // by pointing to a real reply, or a real "best answer" mark, that they just made.
@@ -103,16 +150,6 @@ service cloud.firestore {
           && p.lastComment == '' && p.answerId == '';
       }
 
-      // A person can add or remove only their own "helpful" mark, once.
-      function togglesOwnHelpful() {
-        let before = resource.data.helpful;
-        let after = request.resource.data.helpful;
-        return changedOnly(['helpful'])
-          && after.size() == after.toSet().size()
-          && after.toSet().difference(before.toSet()).hasOnly([me()])
-          && before.toSet().difference(after.toSet()).hasOnly([me()]);
-      }
-
       function marksAnswer() {
         return resource.data.uid == me() && resource.data.type == 'question'
           && changedOnly(['answerId'])
@@ -136,19 +173,21 @@ service cloud.firestore {
 
       allow read: if true;
       allow create: if isMember() && validPost(request.resource.data);
-      allow update: if (isMember() && (togglesOwnHelpful() || marksAnswer() || countsNewComment()))
+      allow update: if (isMember() && (onlyOwnVote() || marksAnswer() || countsNewComment()))
         || (signedIn() && countsRemovedComment());
       allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
 
       match /comments/{commentId} {
         allow read: if true;
         allow create: if isMember()
-          && request.resource.data.keys().hasOnly(['uid', 'name', 'body', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'body', 'createdAt', 'parent'])
+          && text(request.resource.data.get('parent', ''), 0, 60)
           && request.resource.data.uid == me()
           && request.resource.data.name == myName()
           && text(request.resource.data.body, 1, 3000)
           && request.resource.data.createdAt == request.time
           && getAfter(/databases/$(db)/documents/posts/$(postId)).data.lastComment == commentId;
+        allow update: if isMember() && onlyOwnVote();
         allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
       }
     }

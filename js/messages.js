@@ -11,5 +11,6 @@ export const MESSAGES = {
   'auth/network-request-failed': 'No connection. Check your internet and try again.',
   unavailable: 'No connection. Check your internet and try again.',
   'permission-denied': 'You do not have permission to do that.',
+  'rules-old': 'This is not turned on yet. The owner needs to publish the newest rules in Firebase (README, step 2).',
   'resource-exhausted': 'The community has reached its free limit for today. Try again tomorrow.',
 };

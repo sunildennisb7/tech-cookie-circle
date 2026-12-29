@@ -17,7 +17,7 @@ function seed() {
           helpful: ['a', 'b', 'c'], answerId: 'c1',
           comments: [
             comment('c1', 'Meena', 1.5, 'The file is not marked as executable yet. Run `chmod +x scan.sh` once, then try `./scan.sh` again.'),
-            comment('c2', 'Ravi', 1.2, 'That worked, thank you!'),
+            { ...comment('c2', 'Ravi', 1.2, 'That worked, thank you!'), parent: 'c1' },
           ],
         }),
       post('s2', 'Meena', 'progress', 'python', 6, 'Finished loops and wrote my first number guessing game',
@@ -35,6 +35,12 @@ export function createStore() {
   try { data = JSON.parse(localStorage.getItem(KEY)); } catch { data = null; }
   if (!data) data = seed();
   data.inbox ||= [{ id: 'n1', kind: 'thread', postId: 's1', commentId: 'c2', title: 'Permission denied when I run my script in Kali', fromUid: 'sample-Ravi', fromName: 'Ravi (sample)', createdAt: Date.now() - HOUR, seen: false }];
+  data.drafts ||= [];
+  data.blog ||= [{
+    id: 'b1', uid: 'sample-Asha', name: 'Asha (sample)', title: 'Your first week with Kali Linux', summary: 'Five small habits that make the terminal feel like home.', cover: '',
+    body: 'Kali can feel like a lot on day one. **Start small** and repeat these every day.\n\n## Learn to move around\n\n- `pwd` shows where you are\n- `ls -la` shows what is here\n- `cd` takes you somewhere else\n\n## Write down what you try\n\n> Notes turn a lucky guess into a skill.\n\n```\nmkdir notes\ncd notes\n```',
+    createdAt: Date.now() - 50 * HOUR, updatedAt: Date.now() - 50 * HOUR,
+  }];
   const watchers = new Set();
   const save = () => {
     try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* private window: keep in memory */ }
@@ -73,15 +79,17 @@ export function createStore() {
       return id;
     },
     async deletePost(id) { data.posts = data.posts.filter((p) => p.id !== id); save(); },
-    async setHelpful(id, on) {
-      const p = find(id);
-      p.helpful = p.helpful.filter((u) => u !== data.me.uid);
-      if (on) p.helpful.push(data.me.uid);
+    async vote({ id, cid, dir }) {
+      const x = cid ? find(id).comments.find((c) => c.id === cid) : find(id);
+      for (const [key, name] of [['helpful', 'up'], ['down', 'down']]) {
+        x[key] = (x[key] || []).filter((u) => u !== data.me.uid);
+        if (dir === name) x[key].push(data.me.uid);
+      }
       save();
     },
     async setAnswer(post, answer) { find(post.id).answerId = answer?.id || ''; save(); },
-    async addComment(post, comments, body) {
-      find(post.id).comments.push({ id: newId(), uid: data.me.uid, name: data.me.name, body, createdAt: Date.now() });
+    async addComment(post, comments, body, parent = '') {
+      find(post.id).comments.push({ id: newId(), uid: data.me.uid, name: data.me.name, body, parent, createdAt: Date.now() });
       save();
     },
     async deleteComment(post, cid) {
@@ -90,6 +98,30 @@ export function createStore() {
       if (p.answerId === cid) p.answerId = '';
       save();
     },
+    watchBlog: (max, cb) => watch(() => {
+      const all = [...data.blog].sort((a, b) => b.createdAt - a.createdAt);
+      cb(all.slice(0, max), all.length > max);
+    }),
+    async getArticle(id) { return data.blog.find((a) => a.id === id) || null; },
+    async listDrafts() { return data.drafts; },
+    async saveDraft(id, fields) {
+      const draft = { ...fields, id: id || newId() };
+      data.drafts = [draft, ...data.drafts.filter((d) => d.id !== id)];
+      save();
+      return draft.id;
+    },
+    async deleteDraft(id) { data.drafts = data.drafts.filter((d) => d.id !== id); save(); },
+    async publishArticle(draftId, fields) {
+      const id = newId();
+      data.drafts = data.drafts.filter((d) => d.id !== draftId);
+      data.blog.push({ ...fields, id, uid: data.me.uid, name: data.me.name, createdAt: Date.now(), updatedAt: Date.now() });
+      save();
+      return id;
+    },
+    async updateArticle(id, fields) { Object.assign(data.blog.find((a) => a.id === id), fields, { updatedAt: Date.now() }); save(); },
+    async deleteArticle(id) { data.blog = data.blog.filter((a) => a.id !== id); save(); },
+    async getLabDone() { return data.labDone || []; },
+    async saveLabDone(done) { data.labDone = done; save(); },
     watchInbox: (cb) => watch(() => cb(data.inbox.map((n) => ({ ...n })))),
     async markSeen(ids) { data.inbox.forEach((n) => { if (ids.includes(n.id)) n.seen = true; }); save(); },
     async report({ postId, commentId = '', reason }) {
